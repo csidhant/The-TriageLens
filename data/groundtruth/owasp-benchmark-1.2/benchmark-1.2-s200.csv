@@ -1,0 +1,207 @@
+# OWASP Benchmark 1.2 (Java), stratified subset for TriageLens Module 6 detection accuracy.
+# Labels: OWASP's expectedresults-1.2.csv, sha256 1809f6a690c6cf7dd6685df6ebe2eef8fe3ca93d19a7ca0ce45987ca4f5d78e1; not written by this project.
+# Requests: OWASP's data/benchmark-crawler-http.xml, sha256 64c98d5bd13e199747467c4ec2d94a035b016c8d18d025e32cb89846ee623d40.
+# Image: owasp/benchmark@sha256:a05b4659d3b489222cc1552c58497171819cc541a22568895c9134cfbf725908 (BenchmarkJava commit 00bcf97).
+# Selection: categories sqli, xss, cmdi, pathtraver, securecookie; 20 vulnerable + 20 safe each; random.Random(f'2026:{category}:{0|1}').sample over cases sorted by name.
+# Built by triage gt-build-benchmark (code written by Claude Code, AI assistant). Licence of the source data: GPL-2.0.
+item_key,category,cwe,url,method,parameter,location,inputs,is_vulnerable
+BenchmarkTest00006,cmdi,78,/benchmark/cmdi-00/BenchmarkTest00006,POST,BenchmarkTest00006,header,"[[""header"",""BenchmarkTest00006"",""ECHOOO""]]",true
+BenchmarkTest00007,cmdi,78,/benchmark/cmdi-00/BenchmarkTest00007,POST,BenchmarkTest00007,header,"[[""header"",""BenchmarkTest00007"",""FOO=echo Injection""]]",true
+BenchmarkTest00016,securecookie,614,/benchmark/securecookie-00/BenchmarkTest00016,POST,BenchmarkTest00016,header,"[[""header"",""BenchmarkTest00016"",""whatever""]]",false
+BenchmarkTest00045,pathtraver,22,/benchmark/pathtraver-00/BenchmarkTest00045,POST,BenchmarkTest00045,formparam,"[[""formparam"",""BenchmarkTest00045"",""FileName""]]",true
+BenchmarkTest00087,securecookie,614,/benchmark/securecookie-00/BenchmarkTest00087,POST,BenchmarkTest00087,cookie,"[[""cookie"",""BenchmarkTest00087"",""whatever""]]",true
+BenchmarkTest00088,securecookie,614,/benchmark/securecookie-00/BenchmarkTest00088,POST,BenchmarkTest00088,cookie,"[[""cookie"",""BenchmarkTest00088"",""whatever""]]",false
+BenchmarkTest00091,cmdi,78,/benchmark/cmdi-00/BenchmarkTest00091,POST,BenchmarkTest00091,cookie,"[[""cookie"",""BenchmarkTest00091"",""FOO=echo Injection""]]",true
+BenchmarkTest00106,sqli,89,/benchmark/sqli-00/BenchmarkTest00106,POST,BenchmarkTest00106,cookie,"[[""cookie"",""BenchmarkTest00106"",""bar""]]",true
+BenchmarkTest00114,sqli,89,/benchmark/sqli-00/BenchmarkTest00114,POST,BenchmarkTest00114,cookie,"[[""cookie"",""BenchmarkTest00114"",""bar""]]",false
+BenchmarkTest00169,securecookie,614,/benchmark/securecookie-00/BenchmarkTest00169,POST,BenchmarkTest00169,header,"[[""header"",""BenchmarkTest00169"",""whatever""]]",true
+BenchmarkTest00170,securecookie,614,/benchmark/securecookie-00/BenchmarkTest00170,POST,BenchmarkTest00170,header,"[[""header"",""BenchmarkTest00170"",""whatever""]]",true
+BenchmarkTest00195,sqli,89,/benchmark/sqli-00/BenchmarkTest00195,POST,BenchmarkTest00195,header,"[[""header"",""BenchmarkTest00195"",""bar""]]",true
+BenchmarkTest00206,sqli,89,/benchmark/sqli-00/BenchmarkTest00206,POST,BenchmarkTest00206,header,"[[""header"",""BenchmarkTest00206"",""bar""]]",false
+BenchmarkTest00220,pathtraver,22,/benchmark/pathtraver-00/BenchmarkTest00220,POST,FileName,header,"[[""header"",""FileName"",""BenchmarkTest00220""]]",false
+BenchmarkTest00241,securecookie,614,/benchmark/securecookie-00/BenchmarkTest00241,POST,whatever,header,"[[""header"",""whatever"",""BenchmarkTest00241""]]",true
+BenchmarkTest00242,securecookie,614,/benchmark/securecookie-00/BenchmarkTest00242,POST,whatever,header,"[[""header"",""whatever"",""BenchmarkTest00242""]]",false
+BenchmarkTest00263,pathtraver,22,/benchmark/pathtraver-00/BenchmarkTest00263,POST,BenchmarkTest00263,header,"[[""header"",""BenchmarkTest00263"",""FileName""]]",false
+BenchmarkTest00264,pathtraver,22,/benchmark/pathtraver-00/BenchmarkTest00264,POST,BenchmarkTest00264,header,"[[""header"",""BenchmarkTest00264"",""FileName""]]",true
+BenchmarkTest00283,xss,79,/benchmark/xss-00/BenchmarkTest00283,POST,Referer,header,"[[""header"",""Referer"",""SafeText""]]",false
+BenchmarkTest00309,cmdi,78,/benchmark/cmdi-00/BenchmarkTest00309,POST,BenchmarkTest00309,header,"[[""header"",""BenchmarkTest00309"",""FOO=echo Injection""]]",false
+BenchmarkTest00311,cmdi,78,/benchmark/cmdi-00/BenchmarkTest00311,POST,BenchmarkTest00311,header,"[[""header"",""BenchmarkTest00311"",""FOO=echo Injection""]]",true
+BenchmarkTest00329,sqli,89,/benchmark/sqli-00/BenchmarkTest00329,POST,BenchmarkTest00329,header,"[[""header"",""BenchmarkTest00329"",""verifyUserPassword('foo','bar')""]]",false
+BenchmarkTest00340,sqli,89,/benchmark/sqli-00/BenchmarkTest00340,POST,BenchmarkTest00340,header,"[[""header"",""BenchmarkTest00340"",""bar""]]",false
+BenchmarkTest00360,pathtraver,22,/benchmark/pathtraver-00/BenchmarkTest00360,POST,BenchmarkTest00360,formparam,"[[""formparam"",""BenchmarkTest00360"",""FileName""]]",true
+BenchmarkTest00362,pathtraver,22,/benchmark/pathtraver-00/BenchmarkTest00362,GET,BenchmarkTest00362,getparam,"[[""getparam"",""password"",""""],[""getparam"",""username"",""""],[""getparam"",""BenchmarkTest00362"",""FileName""]]",true
+BenchmarkTest00364,pathtraver,22,/benchmark/pathtraver-00/BenchmarkTest00364,POST,BenchmarkTest00364,formparam,"[[""formparam"",""productID"",""""],[""formparam"",""secure"",""""],[""formparam"",""foo"",""foo""],[""formparam"",""BenchmarkTest00364"",""FileName""]]",false
+BenchmarkTest00386,xss,79,/benchmark/xss-00/BenchmarkTest00386,POST,BenchmarkTest00386,formparam,"[[""formparam"",""BenchmarkTest00386"",""SafeText""]]",false
+BenchmarkTest00406,cmdi,78,/benchmark/cmdi-00/BenchmarkTest00406,POST,BenchmarkTest00406,formparam,"[[""formparam"",""BenchmarkTest00406"",""localhost""]]",false
+BenchmarkTest00433,sqli,89,/benchmark/sqli-00/BenchmarkTest00433,POST,BenchmarkTest00433,formparam,"[[""formparam"",""password"",""""],[""formparam"",""email"",""""],[""formparam"",""BenchmarkTest00433"",""bar""]]",true
+BenchmarkTest00456,pathtraver,22,/benchmark/pathtraver-00/BenchmarkTest00456,POST,BenchmarkTest00456,formparam,"[[""formparam"",""BenchmarkTest00456"",""FileName""]]",true
+BenchmarkTest00458,pathtraver,22,/benchmark/pathtraver-00/BenchmarkTest00458,POST,BenchmarkTest00458,formparam,"[[""formparam"",""password"",""""],[""formparam"",""email"",""""],[""formparam"",""BenchmarkTest00458"",""FileName""]]",false
+BenchmarkTest00470,xss,79,/benchmark/xss-00/BenchmarkTest00470,POST,BenchmarkTest00470,formparam,"[[""formparam"",""BenchmarkTest00470"",""SafeText""]]",false
+BenchmarkTest00471,xss,79,/benchmark/xss-00/BenchmarkTest00471,POST,BenchmarkTest00471,formparam,"[[""formparam"",""BenchmarkTest00471"",""SafeText""]]",false
+BenchmarkTest00480,cmdi,78,/benchmark/cmdi-00/BenchmarkTest00480,POST,BenchmarkTest00480,formparam,"[[""formparam"",""BenchmarkTest00480"",""ECHOOO""]]",true
+BenchmarkTest00491,securecookie,614,/benchmark/securecookie-00/BenchmarkTest00491,POST,BenchmarkTest00491,formparam,"[[""formparam"",""BenchmarkTest00491"",""whatever""]]",true
+BenchmarkTest00492,xss,79,/benchmark/xss-00/BenchmarkTest00492,GET,BenchmarkTest00492,getparam,"[[""getparam"",""password"",""""],[""getparam"",""username"",""""],[""getparam"",""BenchmarkTest00492"",""SafeText""]]",true
+BenchmarkTest00513,sqli,89,/benchmark/sqli-01/BenchmarkTest00513,POST,BenchmarkTest00513,formparam,"[[""formparam"",""password"",""""],[""formparam"",""email"",""""],[""formparam"",""BenchmarkTest00513"",""bar""]]",false
+BenchmarkTest00528,pathtraver,22,/benchmark/pathtraver-00/BenchmarkTest00528,POST,FileName,formparam,"[[""formparam"",""answer"",""""],[""formparam"",""FileName"",""BenchmarkTest00528""]]",true
+BenchmarkTest00543,xss,79,/benchmark/xss-00/BenchmarkTest00543,POST,SafeText,formparam,"[[""formparam"",""answer"",""""],[""formparam"",""SafeText"",""BenchmarkTest00543""]]",true
+BenchmarkTest00566,securecookie,614,/benchmark/securecookie-00/BenchmarkTest00566,POST,whatever,formparam,"[[""formparam"",""answer"",""""],[""formparam"",""whatever"",""BenchmarkTest00566""]]",true
+BenchmarkTest00606,sqli,89,/benchmark/sqli-01/BenchmarkTest00606,POST,bar,formparam,"[[""formparam"",""answer"",""""],[""formparam"",""bar"",""BenchmarkTest00606""]]",true
+BenchmarkTest00620,pathtraver,22,/benchmark/pathtraver-00/BenchmarkTest00620,POST,BenchmarkTest00620,formparam,"[[""formparam"",""password"",""""],[""formparam"",""email"",""""],[""formparam"",""BenchmarkTest00620"",""FileName""]]",false
+BenchmarkTest00655,securecookie,614,/benchmark/securecookie-00/BenchmarkTest00655,POST,BenchmarkTest00655,formparam,"[[""formparam"",""password"",""""],[""formparam"",""email"",""""],[""formparam"",""BenchmarkTest00655"",""whatever""]]",false
+BenchmarkTest00657,cmdi,78,/benchmark/cmdi-00/BenchmarkTest00657,POST,BenchmarkTest00657,formparam,"[[""formparam"",""BenchmarkTest00657"",""ls""]]",false
+BenchmarkTest00672,sqli,89,/benchmark/sqli-01/BenchmarkTest00672,POST,BenchmarkTest00672,formparam,"[[""formparam"",""BenchmarkTest00672"",""verifyUserPassword('foo','bar')""]]",false
+BenchmarkTest00676,sqli,89,/benchmark/sqli-01/BenchmarkTest00676,POST,BenchmarkTest00676,formparam,"[[""formparam"",""productID"",""""],[""formparam"",""secure"",""""],[""formparam"",""foo"",""foo""],[""formparam"",""BenchmarkTest00676"",""bar""]]",false
+BenchmarkTest00727,xss,79,/benchmark/xss-01/BenchmarkTest00727,POST,BenchmarkTest00727,formparam,"[[""formparam"",""BenchmarkTest00727"",""SafeText""]]",true
+BenchmarkTest00731,cmdi,78,/benchmark/cmdi-00/BenchmarkTest00731,POST,BenchmarkTest00731,formparam,"[[""formparam"",""productID"",""""],[""formparam"",""secure"",""""],[""formparam"",""foo"",""foo""],[""formparam"",""BenchmarkTest00731"",""ECHOOO""]]",true
+BenchmarkTest00739,cmdi,78,/benchmark/cmdi-00/BenchmarkTest00739,GET,BenchmarkTest00739,getparam,"[[""getparam"",""password"",""""],[""getparam"",""username"",""""],[""getparam"",""BenchmarkTest00739"","".""]]",false
+BenchmarkTest00760,sqli,89,/benchmark/sqli-01/BenchmarkTest00760,POST,BenchmarkTest00760,formparam,"[[""formparam"",""password"",""""],[""formparam"",""email"",""""],[""formparam"",""BenchmarkTest00760"",""verifyUserPassword('foo','bar')""]]",true
+BenchmarkTest00802,xss,79,/benchmark/xss-01/BenchmarkTest00802,GET,BenchmarkTest00802,getparam,"[[""getparam"",""password"",""""],[""getparam"",""username"",""""],[""getparam"",""BenchmarkTest00802"",""SafeText""]]",true
+BenchmarkTest00811,xss,79,/benchmark/xss-01/BenchmarkTest00811,GET,BenchmarkTest00811,getparam,"[[""getparam"",""password"",""""],[""getparam"",""username"",""""],[""getparam"",""BenchmarkTest00811"",""SafeText""]]",true
+BenchmarkTest00886,xss,79,/benchmark/xss-01/BenchmarkTest00886,POST,BenchmarkTest00886,formparam,"[[""formparam"",""BenchmarkTest00886"",""SafeText""]]",false
+BenchmarkTest00888,xss,79,/benchmark/xss-01/BenchmarkTest00888,POST,BenchmarkTest00888,formparam,"[[""formparam"",""password"",""""],[""formparam"",""email"",""""],[""formparam"",""BenchmarkTest00888"",""SafeText""]]",false
+BenchmarkTest00903,securecookie,614,/benchmark/securecookie-00/BenchmarkTest00903,POST,BenchmarkTest00903,formparam,"[[""formparam"",""password"",""""],[""formparam"",""email"",""""],[""formparam"",""BenchmarkTest00903"",""whatever""]]",true
+BenchmarkTest00904,securecookie,614,/benchmark/securecookie-00/BenchmarkTest00904,POST,BenchmarkTest00904,formparam,"[[""formparam"",""productID"",""""],[""formparam"",""secure"",""""],[""formparam"",""foo"",""foo""],[""formparam"",""BenchmarkTest00904"",""whatever""]]",false
+BenchmarkTest00909,cmdi,78,/benchmark/cmdi-01/BenchmarkTest00909,POST,BenchmarkTest00909,formparam,"[[""formparam"",""productID"",""""],[""formparam"",""secure"",""""],[""formparam"",""foo"",""foo""],[""formparam"",""BenchmarkTest00909"",""FOO=echo Injection""]]",false
+BenchmarkTest00939,sqli,89,/benchmark/sqli-02/BenchmarkTest00939,POST,BenchmarkTest00939,formparam,"[[""formparam"",""productID"",""""],[""formparam"",""secure"",""""],[""formparam"",""foo"",""foo""],[""formparam"",""BenchmarkTest00939"",""bar""]]",false
+BenchmarkTest00977,securecookie,614,/benchmark/securecookie-00/BenchmarkTest00977,POST,BenchmarkTest00977,cookie,"[[""cookie"",""BenchmarkTest00977"",""whatever""]]",true
+BenchmarkTest00979,cmdi,78,/benchmark/cmdi-01/BenchmarkTest00979,POST,BenchmarkTest00979,cookie,"[[""cookie"",""BenchmarkTest00979"","".""]]",true
+BenchmarkTest01062,securecookie,614,/benchmark/securecookie-00/BenchmarkTest01062,POST,BenchmarkTest01062,header,"[[""header"",""BenchmarkTest01062"",""whatever""]]",false
+BenchmarkTest01084,sqli,89,/benchmark/sqli-02/BenchmarkTest01084,POST,BenchmarkTest01084,header,"[[""header"",""BenchmarkTest01084"",""bar""]]",true
+BenchmarkTest01087,sqli,89,/benchmark/sqli-02/BenchmarkTest01087,POST,BenchmarkTest01087,header,"[[""header"",""BenchmarkTest01087"",""bar""]]",true
+BenchmarkTest01109,pathtraver,22,/benchmark/pathtraver-01/BenchmarkTest01109,POST,FileName,header,"[[""header"",""FileName"",""BenchmarkTest01109""]]",false
+BenchmarkTest01118,pathtraver,22,/benchmark/pathtraver-01/BenchmarkTest01118,POST,FileName,header,"[[""header"",""FileName"",""BenchmarkTest01118""]]",false
+BenchmarkTest01134,securecookie,614,/benchmark/securecookie-00/BenchmarkTest01134,POST,whatever,header,"[[""header"",""whatever"",""BenchmarkTest01134""]]",true
+BenchmarkTest01173,xss,79,/benchmark/xss-02/BenchmarkTest01173,POST,Referer,header,"[[""header"",""Referer"",""SafeText""]]",true
+BenchmarkTest01187,securecookie,614,/benchmark/securecookie-00/BenchmarkTest01187,POST,BenchmarkTest01187,header,"[[""header"",""BenchmarkTest01187"",""whatever""]]",true
+BenchmarkTest01189,cmdi,78,/benchmark/cmdi-01/BenchmarkTest01189,POST,BenchmarkTest01189,header,"[[""header"",""BenchmarkTest01189"",""localhost""]]",false
+BenchmarkTest01231,pathtraver,22,/benchmark/pathtraver-01/BenchmarkTest01231,POST,BenchmarkTest01231,formparam,"[[""formparam"",""BenchmarkTest01231"",""FileName""]]",true
+BenchmarkTest01237,pathtraver,22,/benchmark/pathtraver-01/BenchmarkTest01237,POST,BenchmarkTest01237,formparam,"[[""formparam"",""BenchmarkTest01237"",""FileName""]]",false
+BenchmarkTest01262,xss,79,/benchmark/xss-02/BenchmarkTest01262,POST,BenchmarkTest01262,formparam,"[[""formparam"",""BenchmarkTest01262"",""SafeText""]]",true
+BenchmarkTest01264,xss,79,/benchmark/xss-02/BenchmarkTest01264,POST,BenchmarkTest01264,formparam,"[[""formparam"",""password"",""""],[""formparam"",""email"",""""],[""formparam"",""BenchmarkTest01264"",""SafeText""]]",false
+BenchmarkTest01280,securecookie,614,/benchmark/securecookie-00/BenchmarkTest01280,POST,BenchmarkTest01280,formparam,"[[""formparam"",""productID"",""""],[""formparam"",""secure"",""""],[""formparam"",""foo"",""foo""],[""formparam"",""BenchmarkTest01280"",""whatever""]]",true
+BenchmarkTest01281,securecookie,614,/benchmark/securecookie-00/BenchmarkTest01281,POST,BenchmarkTest01281,formparam,"[[""formparam"",""BenchmarkTest01281"",""whatever""]]",true
+BenchmarkTest01285,cmdi,78,/benchmark/cmdi-01/BenchmarkTest01285,POST,BenchmarkTest01285,formparam,"[[""formparam"",""productID"",""""],[""formparam"",""secure"",""""],[""formparam"",""foo"",""foo""],[""formparam"",""BenchmarkTest01285"",""ls""]]",true
+BenchmarkTest01286,cmdi,78,/benchmark/cmdi-01/BenchmarkTest01286,POST,BenchmarkTest01286,formparam,"[[""formparam"",""BenchmarkTest01286"",""localhost""]]",true
+BenchmarkTest01289,cmdi,78,/benchmark/cmdi-01/BenchmarkTest01289,POST,BenchmarkTest01289,formparam,"[[""formparam"",""password"",""""],[""formparam"",""email"",""""],[""formparam"",""BenchmarkTest01289"",""ls""]]",false
+BenchmarkTest01301,sqli,89,/benchmark/sqli-02/BenchmarkTest01301,POST,BenchmarkTest01301,formparam,"[[""formparam"",""BenchmarkTest01301"",""verifyUserPassword('foo','bar')""]]",false
+BenchmarkTest01302,sqli,89,/benchmark/sqli-02/BenchmarkTest01302,POST,BenchmarkTest01302,formparam,"[[""formparam"",""BenchmarkTest01302"",""verifyUserPassword('foo','bar')""]]",true
+BenchmarkTest01313,sqli,89,/benchmark/sqli-02/BenchmarkTest01313,GET,BenchmarkTest01313,getparam,"[[""getparam"",""password"",""""],[""getparam"",""username"",""""],[""getparam"",""BenchmarkTest01313"",""bar""]]",true
+BenchmarkTest01328,pathtraver,22,/benchmark/pathtraver-01/BenchmarkTest01328,GET,BenchmarkTest01328,getparam,"[[""getparam"",""password"",""""],[""getparam"",""username"",""""],[""getparam"",""BenchmarkTest01328"",""FileName""]]",false
+BenchmarkTest01329,pathtraver,22,/benchmark/pathtraver-01/BenchmarkTest01329,POST,BenchmarkTest01329,formparam,"[[""formparam"",""password"",""""],[""formparam"",""email"",""""],[""formparam"",""BenchmarkTest01329"",""FileName""]]",true
+BenchmarkTest01330,pathtraver,22,/benchmark/pathtraver-01/BenchmarkTest01330,POST,BenchmarkTest01330,formparam,"[[""formparam"",""productID"",""""],[""formparam"",""secure"",""""],[""formparam"",""foo"",""foo""],[""formparam"",""BenchmarkTest01330"",""FileName""]]",true
+BenchmarkTest01348,xss,79,/benchmark/xss-02/BenchmarkTest01348,GET,BenchmarkTest01348,getparam,"[[""getparam"",""password"",""""],[""getparam"",""username"",""""],[""getparam"",""BenchmarkTest01348"",""SafeText""]]",false
+BenchmarkTest01364,cmdi,78,/benchmark/cmdi-01/BenchmarkTest01364,POST,BenchmarkTest01364,formparam,"[[""formparam"",""password"",""""],[""formparam"",""email"",""""],[""formparam"",""BenchmarkTest01364"",""FOO=echo Injection""]]",false
+BenchmarkTest01404,pathtraver,22,/benchmark/pathtraver-01/BenchmarkTest01404,POST,FileName,formparam,"[[""formparam"",""answer"",""""],[""formparam"",""FileName"",""BenchmarkTest01404""]]",false
+BenchmarkTest01408,pathtraver,22,/benchmark/pathtraver-01/BenchmarkTest01408,POST,FileName,formparam,"[[""formparam"",""answer"",""""],[""formparam"",""FileName"",""BenchmarkTest01408""]]",true
+BenchmarkTest01409,pathtraver,22,/benchmark/pathtraver-01/BenchmarkTest01409,POST,FileName,formparam,"[[""formparam"",""answer"",""""],[""formparam"",""FileName"",""BenchmarkTest01409""]]",false
+BenchmarkTest01423,xss,79,/benchmark/xss-02/BenchmarkTest01423,POST,SafeText,formparam,"[[""formparam"",""answer"",""""],[""formparam"",""SafeText"",""BenchmarkTest01423""]]",true
+BenchmarkTest01430,cmdi,78,/benchmark/cmdi-01/BenchmarkTest01430,POST,ECHOOO,formparam,"[[""formparam"",""answer"",""""],[""formparam"",""ECHOOO"",""BenchmarkTest01430""]]",true
+BenchmarkTest01445,cmdi,78,/benchmark/cmdi-01/BenchmarkTest01445,POST,FOO=echo Injection,formparam,"[[""formparam"",""answer"",""""],[""formparam"",""FOO=echo Injection"",""BenchmarkTest01445""]]",false
+BenchmarkTest01463,sqli,89,/benchmark/sqli-03/BenchmarkTest01463,POST,"verifyUserPassword('foo','bar')",formparam,"[[""formparam"",""answer"",""""],[""formparam"",""verifyUserPassword('foo','bar')"",""BenchmarkTest01463""]]",true
+BenchmarkTest01465,sqli,89,/benchmark/sqli-03/BenchmarkTest01465,POST,bar,formparam,"[[""formparam"",""answer"",""""],[""formparam"",""bar"",""BenchmarkTest01465""]]",true
+BenchmarkTest01469,sqli,89,/benchmark/sqli-03/BenchmarkTest01469,POST,bar,formparam,"[[""formparam"",""answer"",""""],[""formparam"",""bar"",""BenchmarkTest01469""]]",false
+BenchmarkTest01472,sqli,89,/benchmark/sqli-03/BenchmarkTest01472,POST,bar,formparam,"[[""formparam"",""answer"",""""],[""formparam"",""bar"",""BenchmarkTest01472""]]",false
+BenchmarkTest01500,pathtraver,22,/benchmark/pathtraver-01/BenchmarkTest01500,POST,BenchmarkTest01500,formparam,"[[""formparam"",""BenchmarkTest01500"",""FileName""]]",true
+BenchmarkTest01507,xss,79,/benchmark/xss-02/BenchmarkTest01507,POST,BenchmarkTest01507,formparam,"[[""formparam"",""password"",""""],[""formparam"",""email"",""""],[""formparam"",""BenchmarkTest01507"",""SafeText""]]",true
+BenchmarkTest01521,securecookie,614,/benchmark/securecookie-00/BenchmarkTest01521,GET,BenchmarkTest01521,getparam,"[[""getparam"",""password"",""""],[""getparam"",""username"",""""],[""getparam"",""BenchmarkTest01521"",""whatever""]]",true
+BenchmarkTest01522,securecookie,614,/benchmark/securecookie-00/BenchmarkTest01522,POST,BenchmarkTest01522,formparam,"[[""formparam"",""password"",""""],[""formparam"",""email"",""""],[""formparam"",""BenchmarkTest01522"",""whatever""]]",false
+BenchmarkTest01523,securecookie,614,/benchmark/securecookie-00/BenchmarkTest01523,POST,BenchmarkTest01523,formparam,"[[""formparam"",""productID"",""""],[""formparam"",""secure"",""""],[""formparam"",""foo"",""foo""],[""formparam"",""BenchmarkTest01523"",""whatever""]]",false
+BenchmarkTest01524,securecookie,614,/benchmark/securecookie-00/BenchmarkTest01524,POST,BenchmarkTest01524,formparam,"[[""formparam"",""BenchmarkTest01524"",""whatever""]]",false
+BenchmarkTest01525,xss,79,/benchmark/xss-03/BenchmarkTest01525,POST,BenchmarkTest01525,formparam,"[[""formparam"",""BenchmarkTest01525"",""SafeText""]]",true
+BenchmarkTest01529,cmdi,78,/benchmark/cmdi-01/BenchmarkTest01529,POST,BenchmarkTest01529,formparam,"[[""formparam"",""BenchmarkTest01529"",""localhost""]]",false
+BenchmarkTest01586,xss,79,/benchmark/xss-03/BenchmarkTest01586,GET,BenchmarkTest01586,getparam,"[[""getparam"",""password"",""""],[""getparam"",""username"",""""],[""getparam"",""BenchmarkTest01586"",""SafeText""]]",false
+BenchmarkTest01592,xss,79,/benchmark/xss-03/BenchmarkTest01592,POST,BenchmarkTest01592,formparam,"[[""formparam"",""password"",""""],[""formparam"",""email"",""""],[""formparam"",""BenchmarkTest01592"",""SafeText""]]",true
+BenchmarkTest01597,xss,79,/benchmark/xss-03/BenchmarkTest01597,POST,BenchmarkTest01597,formparam,"[[""formparam"",""password"",""""],[""formparam"",""email"",""""],[""formparam"",""BenchmarkTest01597"",""SafeText""]]",true
+BenchmarkTest01598,xss,79,/benchmark/xss-03/BenchmarkTest01598,POST,BenchmarkTest01598,formparam,"[[""formparam"",""productID"",""""],[""formparam"",""secure"",""""],[""formparam"",""foo"",""foo""],[""formparam"",""BenchmarkTest01598"",""SafeText""]]",true
+BenchmarkTest01604,securecookie,614,/benchmark/securecookie-00/BenchmarkTest01604,POST,BenchmarkTest01604,formparam,"[[""formparam"",""BenchmarkTest01604"",""whatever""]]",false
+BenchmarkTest01605,securecookie,614,/benchmark/securecookie-00/BenchmarkTest01605,POST,BenchmarkTest01605,formparam,"[[""formparam"",""BenchmarkTest01605"",""whatever""]]",false
+BenchmarkTest01659,xss,79,/benchmark/xss-03/BenchmarkTest01659,GET,BenchmarkTest01659,getparam,"[[""getparam"",""password"",""""],[""getparam"",""username"",""""],[""getparam"",""BenchmarkTest01659"",""SafeText""]]",false
+BenchmarkTest01665,xss,79,/benchmark/xss-03/BenchmarkTest01665,GET,BenchmarkTest01665,getparam,"[[""getparam"",""password"",""""],[""getparam"",""username"",""""],[""getparam"",""BenchmarkTest01665"",""SafeText""]]",true
+BenchmarkTest01673,cmdi,78,/benchmark/cmdi-01/BenchmarkTest01673,GET,BenchmarkTest01673,getparam,"[[""getparam"",""password"",""""],[""getparam"",""username"",""""],[""getparam"",""BenchmarkTest01673"",""ECHOOO""]]",true
+BenchmarkTest01682,securecookie,614,/benchmark/securecookie-00/BenchmarkTest01682,GET,BenchmarkTest01682,getparam,"[[""getparam"",""password"",""""],[""getparam"",""username"",""""],[""getparam"",""BenchmarkTest01682"",""whatever""]]",true
+BenchmarkTest01683,securecookie,614,/benchmark/securecookie-00/BenchmarkTest01683,GET,BenchmarkTest01683,getparam,"[[""getparam"",""password"",""""],[""getparam"",""username"",""""],[""getparam"",""BenchmarkTest01683"",""whatever""]]",true
+BenchmarkTest01684,securecookie,614,/benchmark/securecookie-00/BenchmarkTest01684,GET,BenchmarkTest01684,getparam,"[[""getparam"",""password"",""""],[""getparam"",""username"",""""],[""getparam"",""BenchmarkTest01684"",""whatever""]]",false
+BenchmarkTest01690,cmdi,78,/benchmark/cmdi-01/BenchmarkTest01690,GET,BenchmarkTest01690,getparam,"[[""getparam"",""password"",""""],[""getparam"",""username"",""""],[""getparam"",""BenchmarkTest01690"",""FOO=echo Injection""]]",true
+BenchmarkTest01716,sqli,89,/benchmark/sqli-03/BenchmarkTest01716,GET,BenchmarkTest01716,getparam,"[[""getparam"",""password"",""""],[""getparam"",""username"",""""],[""getparam"",""BenchmarkTest01716"",""bar""]]",true
+BenchmarkTest01729,sqli,89,/benchmark/sqli-03/BenchmarkTest01729,GET,BenchmarkTest01729,getparam,"[[""getparam"",""password"",""""],[""getparam"",""username"",""""],[""getparam"",""BenchmarkTest01729"",""bar""]]",false
+BenchmarkTest01744,pathtraver,22,/benchmark/pathtraver-02/BenchmarkTest01744,POST,BenchmarkTest01744,formparam,"[[""formparam"",""BenchmarkTest01744"",""FileName""]]",false
+BenchmarkTest01748,pathtraver,22,/benchmark/pathtraver-02/BenchmarkTest01748,POST,BenchmarkTest01748,formparam,"[[""formparam"",""productID"",""""],[""formparam"",""secure"",""""],[""formparam"",""foo"",""foo""],[""formparam"",""BenchmarkTest01748"",""FileName""]]",false
+BenchmarkTest01750,pathtraver,22,/benchmark/pathtraver-02/BenchmarkTest01750,POST,BenchmarkTest01750,formparam,"[[""formparam"",""BenchmarkTest01750"",""FileName""]]",false
+BenchmarkTest01775,xss,79,/benchmark/xss-03/BenchmarkTest01775,POST,BenchmarkTest01775,formparam,"[[""formparam"",""BenchmarkTest01775"",""SafeText""]]",false
+BenchmarkTest01789,securecookie,614,/benchmark/securecookie-00/BenchmarkTest01789,POST,BenchmarkTest01789,formparam,"[[""formparam"",""BenchmarkTest01789"",""whatever""]]",true
+BenchmarkTest01793,cmdi,78,/benchmark/cmdi-02/BenchmarkTest01793,POST,BenchmarkTest01793,formparam,"[[""formparam"",""productID"",""""],[""formparam"",""secure"",""""],[""formparam"",""foo"",""foo""],[""formparam"",""BenchmarkTest01793"",""FOO=echo Injection""]]",false
+BenchmarkTest01796,cmdi,78,/benchmark/cmdi-02/BenchmarkTest01796,GET,BenchmarkTest01796,getparam,"[[""getparam"",""password"",""""],[""getparam"",""username"",""""],[""getparam"",""BenchmarkTest01796"",""FOO=echo Injection""]]",false
+BenchmarkTest01836,pathtraver,22,/benchmark/pathtraver-02/BenchmarkTest01836,POST,BenchmarkTest01836,cookie,"[[""cookie"",""BenchmarkTest01836"",""FileName""]]",true
+BenchmarkTest01862,securecookie,614,/benchmark/securecookie-00/BenchmarkTest01862,POST,BenchmarkTest01862,cookie,"[[""cookie"",""BenchmarkTest01862"",""whatever""]]",false
+BenchmarkTest01888,sqli,89,/benchmark/sqli-04/BenchmarkTest01888,POST,BenchmarkTest01888,cookie,"[[""cookie"",""BenchmarkTest01888"",""bar""]]",true
+BenchmarkTest01908,pathtraver,22,/benchmark/pathtraver-02/BenchmarkTest01908,POST,BenchmarkTest01908,header,"[[""header"",""BenchmarkTest01908"",""FileName""]]",true
+BenchmarkTest01914,xss,79,/benchmark/xss-03/BenchmarkTest01914,POST,Referer,header,"[[""header"",""Referer"",""SafeText""]]",false
+BenchmarkTest01924,xss,79,/benchmark/xss-03/BenchmarkTest01924,POST,Referer,header,"[[""header"",""Referer"",""SafeText""]]",false
+BenchmarkTest01935,securecookie,614,/benchmark/securecookie-00/BenchmarkTest01935,POST,BenchmarkTest01935,header,"[[""header"",""BenchmarkTest01935"",""whatever""]]",false
+BenchmarkTest01944,cmdi,78,/benchmark/cmdi-02/BenchmarkTest01944,POST,BenchmarkTest01944,header,"[[""header"",""BenchmarkTest01944"",""ls""]]",true
+BenchmarkTest02027,pathtraver,22,/benchmark/pathtraver-02/BenchmarkTest02027,POST,BenchmarkTest02027,header,"[[""header"",""BenchmarkTest02027"",""FileName""]]",true
+BenchmarkTest02064,securecookie,614,/benchmark/securecookie-00/BenchmarkTest02064,POST,BenchmarkTest02064,header,"[[""header"",""BenchmarkTest02064"",""whatever""]]",false
+BenchmarkTest02065,securecookie,614,/benchmark/securecookie-00/BenchmarkTest02065,POST,BenchmarkTest02065,header,"[[""header"",""BenchmarkTest02065"",""whatever""]]",false
+BenchmarkTest02131,xss,79,/benchmark/xss-04/BenchmarkTest02131,POST,BenchmarkTest02131,formparam,"[[""formparam"",""BenchmarkTest02131"",""SafeText""]]",true
+BenchmarkTest02142,securecookie,614,/benchmark/securecookie-00/BenchmarkTest02142,POST,BenchmarkTest02142,formparam,"[[""formparam"",""BenchmarkTest02142"",""whatever""]]",true
+BenchmarkTest02143,securecookie,614,/benchmark/securecookie-00/BenchmarkTest02143,GET,BenchmarkTest02143,getparam,"[[""getparam"",""password"",""""],[""getparam"",""username"",""""],[""getparam"",""BenchmarkTest02143"",""whatever""]]",false
+BenchmarkTest02146,cmdi,78,/benchmark/cmdi-02/BenchmarkTest02146,POST,BenchmarkTest02146,formparam,"[[""formparam"",""BenchmarkTest02146"",""ls""]]",true
+BenchmarkTest02149,cmdi,78,/benchmark/cmdi-02/BenchmarkTest02149,POST,BenchmarkTest02149,formparam,"[[""formparam"",""password"",""""],[""formparam"",""email"",""""],[""formparam"",""BenchmarkTest02149"","".""]]",false
+BenchmarkTest02154,cmdi,78,/benchmark/cmdi-02/BenchmarkTest02154,POST,BenchmarkTest02154,formparam,"[[""formparam"",""password"",""""],[""formparam"",""email"",""""],[""formparam"",""BenchmarkTest02154"",""ls""]]",true
+BenchmarkTest02156,cmdi,78,/benchmark/cmdi-02/BenchmarkTest02156,POST,BenchmarkTest02156,formparam,"[[""formparam"",""BenchmarkTest02156"",""FOO=echo Injection""]]",false
+BenchmarkTest02170,sqli,89,/benchmark/sqli-04/BenchmarkTest02170,POST,BenchmarkTest02170,formparam,"[[""formparam"",""productID"",""""],[""formparam"",""secure"",""""],[""formparam"",""foo"",""foo""],[""formparam"",""BenchmarkTest02170"",""verifyUserPassword('foo','bar')""]]",true
+BenchmarkTest02172,sqli,89,/benchmark/sqli-04/BenchmarkTest02172,POST,BenchmarkTest02172,formparam,"[[""formparam"",""BenchmarkTest02172"",""bar""]]",false
+BenchmarkTest02185,sqli,89,/benchmark/sqli-04/BenchmarkTest02185,POST,BenchmarkTest02185,formparam,"[[""formparam"",""productID"",""""],[""formparam"",""secure"",""""],[""formparam"",""foo"",""foo""],[""formparam"",""BenchmarkTest02185"",""bar""]]",false
+BenchmarkTest02200,pathtraver,22,/benchmark/pathtraver-02/BenchmarkTest02200,POST,BenchmarkTest02200,formparam,"[[""formparam"",""productID"",""""],[""formparam"",""secure"",""""],[""formparam"",""foo"",""foo""],[""formparam"",""BenchmarkTest02200"",""FileName""]]",false
+BenchmarkTest02206,pathtraver,22,/benchmark/pathtraver-02/BenchmarkTest02206,POST,BenchmarkTest02206,formparam,"[[""formparam"",""BenchmarkTest02206"",""FileName""]]",false
+BenchmarkTest02233,xss,79,/benchmark/xss-04/BenchmarkTest02233,GET,BenchmarkTest02233,getparam,"[[""getparam"",""password"",""""],[""getparam"",""username"",""""],[""getparam"",""BenchmarkTest02233"",""SafeText""]]",false
+BenchmarkTest02240,xss,79,/benchmark/xss-04/BenchmarkTest02240,POST,BenchmarkTest02240,formparam,"[[""formparam"",""productID"",""""],[""formparam"",""secure"",""""],[""formparam"",""foo"",""foo""],[""formparam"",""BenchmarkTest02240"",""SafeText""]]",false
+BenchmarkTest02247,securecookie,614,/benchmark/securecookie-00/BenchmarkTest02247,POST,BenchmarkTest02247,formparam,"[[""formparam"",""BenchmarkTest02247"",""whatever""]]",false
+BenchmarkTest02302,pathtraver,22,/benchmark/pathtraver-02/BenchmarkTest02302,POST,FileName,formparam,"[[""formparam"",""answer"",""""],[""formparam"",""FileName"",""BenchmarkTest02302""]]",true
+BenchmarkTest02334,cmdi,78,/benchmark/cmdi-02/BenchmarkTest02334,POST,ECHOOO,formparam,"[[""formparam"",""answer"",""""],[""formparam"",""ECHOOO"",""BenchmarkTest02334""]]",true
+BenchmarkTest02335,cmdi,78,/benchmark/cmdi-02/BenchmarkTest02335,POST,ECHOOO,formparam,"[[""formparam"",""answer"",""""],[""formparam"",""ECHOOO"",""BenchmarkTest02335""]]",false
+BenchmarkTest02339,securecookie,614,/benchmark/securecookie-00/BenchmarkTest02339,POST,whatever,formparam,"[[""formparam"",""answer"",""""],[""formparam"",""whatever"",""BenchmarkTest02339""]]",true
+BenchmarkTest02341,cmdi,78,/benchmark/cmdi-02/BenchmarkTest02341,POST,FOO=echo Injection,formparam,"[[""formparam"",""answer"",""""],[""formparam"",""FOO=echo Injection"",""BenchmarkTest02341""]]",false
+BenchmarkTest02355,sqli,89,/benchmark/sqli-05/BenchmarkTest02355,POST,bar,formparam,"[[""formparam"",""answer"",""""],[""formparam"",""bar"",""BenchmarkTest02355""]]",true
+BenchmarkTest02358,sqli,89,/benchmark/sqli-05/BenchmarkTest02358,POST,bar,formparam,"[[""formparam"",""answer"",""""],[""formparam"",""bar"",""BenchmarkTest02358""]]",true
+BenchmarkTest02366,sqli,89,/benchmark/sqli-05/BenchmarkTest02366,POST,bar,formparam,"[[""formparam"",""answer"",""""],[""formparam"",""bar"",""BenchmarkTest02366""]]",false
+BenchmarkTest02379,pathtraver,22,/benchmark/pathtraver-02/BenchmarkTest02379,POST,BenchmarkTest02379,formparam,"[[""formparam"",""productID"",""""],[""formparam"",""secure"",""""],[""formparam"",""foo"",""foo""],[""formparam"",""BenchmarkTest02379"",""FileName""]]",false
+BenchmarkTest02394,xss,79,/benchmark/xss-04/BenchmarkTest02394,POST,BenchmarkTest02394,formparam,"[[""formparam"",""productID"",""""],[""formparam"",""secure"",""""],[""formparam"",""foo"",""foo""],[""formparam"",""BenchmarkTest02394"",""SafeText""]]",false
+BenchmarkTest02397,xss,79,/benchmark/xss-04/BenchmarkTest02397,GET,BenchmarkTest02397,getparam,"[[""getparam"",""password"",""""],[""getparam"",""username"",""""],[""getparam"",""BenchmarkTest02397"",""SafeText""]]",true
+BenchmarkTest02399,xss,79,/benchmark/xss-04/BenchmarkTest02399,POST,BenchmarkTest02399,formparam,"[[""formparam"",""productID"",""""],[""formparam"",""secure"",""""],[""formparam"",""foo"",""foo""],[""formparam"",""BenchmarkTest02399"",""SafeText""]]",true
+BenchmarkTest02427,securecookie,614,/benchmark/securecookie-00/BenchmarkTest02427,GET,BenchmarkTest02427,getparam,"[[""getparam"",""password"",""""],[""getparam"",""username"",""""],[""getparam"",""BenchmarkTest02427"",""whatever""]]",true
+BenchmarkTest02430,cmdi,78,/benchmark/cmdi-02/BenchmarkTest02430,POST,BenchmarkTest02430,formparam,"[[""formparam"",""BenchmarkTest02430"","".""]]",true
+BenchmarkTest02463,pathtraver,22,/benchmark/pathtraver-02/BenchmarkTest02463,POST,BenchmarkTest02463,formparam,"[[""formparam"",""password"",""""],[""formparam"",""email"",""""],[""formparam"",""BenchmarkTest02463"",""FileName""]]",true
+BenchmarkTest02466,pathtraver,22,/benchmark/pathtraver-02/BenchmarkTest02466,POST,BenchmarkTest02466,formparam,"[[""formparam"",""BenchmarkTest02466"",""FileName""]]",true
+BenchmarkTest02481,xss,79,/benchmark/xss-04/BenchmarkTest02481,POST,BenchmarkTest02481,formparam,"[[""formparam"",""BenchmarkTest02481"",""SafeText""]]",false
+BenchmarkTest02496,cmdi,78,/benchmark/cmdi-02/BenchmarkTest02496,POST,BenchmarkTest02496,formparam,"[[""formparam"",""BenchmarkTest02496"",""ECHOOO""]]",true
+BenchmarkTest02508,securecookie,614,/benchmark/securecookie-00/BenchmarkTest02508,POST,BenchmarkTest02508,formparam,"[[""formparam"",""password"",""""],[""formparam"",""email"",""""],[""formparam"",""BenchmarkTest02508"",""whatever""]]",false
+BenchmarkTest02510,cmdi,78,/benchmark/cmdi-02/BenchmarkTest02510,POST,BenchmarkTest02510,formparam,"[[""formparam"",""BenchmarkTest02510"",""FOO=echo Injection""]]",false
+BenchmarkTest02512,cmdi,78,/benchmark/cmdi-02/BenchmarkTest02512,GET,BenchmarkTest02512,getparam,"[[""getparam"",""password"",""""],[""getparam"",""username"",""""],[""getparam"",""BenchmarkTest02512"",""FOO=echo Injection""]]",true
+BenchmarkTest02514,cmdi,78,/benchmark/cmdi-02/BenchmarkTest02514,POST,BenchmarkTest02514,formparam,"[[""formparam"",""productID"",""""],[""formparam"",""secure"",""""],[""formparam"",""foo"",""foo""],[""formparam"",""BenchmarkTest02514"",""FOO=echo Injection""]]",true
+BenchmarkTest02518,cmdi,78,/benchmark/cmdi-03/BenchmarkTest02518,POST,BenchmarkTest02518,formparam,"[[""formparam"",""password"",""""],[""formparam"",""email"",""""],[""formparam"",""BenchmarkTest02518"",""FOO=echo Injection""]]",false
+BenchmarkTest02540,sqli,89,/benchmark/sqli-05/BenchmarkTest02540,POST,BenchmarkTest02540,formparam,"[[""formparam"",""BenchmarkTest02540"",""bar""]]",false
+BenchmarkTest02554,pathtraver,22,/benchmark/pathtraver-03/BenchmarkTest02554,GET,BenchmarkTest02554,getparam,"[[""getparam"",""password"",""""],[""getparam"",""username"",""""],[""getparam"",""BenchmarkTest02554"",""FileName""]]",false
+BenchmarkTest02556,pathtraver,22,/benchmark/pathtraver-03/BenchmarkTest02556,GET,BenchmarkTest02556,getparam,"[[""getparam"",""password"",""""],[""getparam"",""username"",""""],[""getparam"",""BenchmarkTest02556"",""FileName""]]",true
+BenchmarkTest02558,pathtraver,22,/benchmark/pathtraver-03/BenchmarkTest02558,GET,BenchmarkTest02558,getparam,"[[""getparam"",""password"",""""],[""getparam"",""username"",""""],[""getparam"",""BenchmarkTest02558"",""FileName""]]",false
+BenchmarkTest02559,pathtraver,22,/benchmark/pathtraver-03/BenchmarkTest02559,GET,BenchmarkTest02559,getparam,"[[""getparam"",""password"",""""],[""getparam"",""username"",""""],[""getparam"",""BenchmarkTest02559"",""FileName""]]",true
+BenchmarkTest02562,pathtraver,22,/benchmark/pathtraver-03/BenchmarkTest02562,GET,BenchmarkTest02562,getparam,"[[""getparam"",""password"",""""],[""getparam"",""username"",""""],[""getparam"",""BenchmarkTest02562"",""FileName""]]",true
+BenchmarkTest02583,xss,79,/benchmark/xss-05/BenchmarkTest02583,GET,BenchmarkTest02583,getparam,"[[""getparam"",""password"",""""],[""getparam"",""username"",""""],[""getparam"",""BenchmarkTest02583"",""SafeText""]]",true
+BenchmarkTest02585,xss,79,/benchmark/xss-05/BenchmarkTest02585,GET,BenchmarkTest02585,getparam,"[[""getparam"",""password"",""""],[""getparam"",""username"",""""],[""getparam"",""BenchmarkTest02585"",""SafeText""]]",true
+BenchmarkTest02595,xss,79,/benchmark/xss-05/BenchmarkTest02595,GET,BenchmarkTest02595,getparam,"[[""getparam"",""password"",""""],[""getparam"",""username"",""""],[""getparam"",""BenchmarkTest02595"",""SafeText""]]",true
+BenchmarkTest02609,xss,79,/benchmark/xss-05/BenchmarkTest02609,GET,BenchmarkTest02609,getparam,"[[""getparam"",""password"",""""],[""getparam"",""username"",""""],[""getparam"",""BenchmarkTest02609"",""SafeText""]]",false
+BenchmarkTest02610,cmdi,78,/benchmark/cmdi-03/BenchmarkTest02610,GET,BenchmarkTest02610,getparam,"[[""getparam"",""password"",""""],[""getparam"",""username"",""""],[""getparam"",""BenchmarkTest02610"","".""]]",false
+BenchmarkTest02630,sqli,89,/benchmark/sqli-05/BenchmarkTest02630,GET,BenchmarkTest02630,getparam,"[[""getparam"",""password"",""""],[""getparam"",""username"",""""],[""getparam"",""BenchmarkTest02630"",""verifyUserPassword('foo','bar')""]]",true
+BenchmarkTest02641,sqli,89,/benchmark/sqli-05/BenchmarkTest02641,GET,BenchmarkTest02641,getparam,"[[""getparam"",""password"",""""],[""getparam"",""username"",""""],[""getparam"",""BenchmarkTest02641"",""bar""]]",true
+BenchmarkTest02643,sqli,89,/benchmark/sqli-05/BenchmarkTest02643,GET,BenchmarkTest02643,getparam,"[[""getparam"",""password"",""""],[""getparam"",""username"",""""],[""getparam"",""BenchmarkTest02643"",""bar""]]",true
+BenchmarkTest02647,sqli,89,/benchmark/sqli-05/BenchmarkTest02647,GET,BenchmarkTest02647,getparam,"[[""getparam"",""password"",""""],[""getparam"",""username"",""""],[""getparam"",""BenchmarkTest02647"",""bar""]]",true
+BenchmarkTest02664,pathtraver,22,/benchmark/pathtraver-03/BenchmarkTest02664,POST,BenchmarkTest02664,formparam,"[[""formparam"",""productID"",""""],[""formparam"",""secure"",""""],[""formparam"",""foo"",""foo""],[""formparam"",""BenchmarkTest02664"",""FileName""]]",false
+BenchmarkTest02685,xss,79,/benchmark/xss-05/BenchmarkTest02685,POST,BenchmarkTest02685,formparam,"[[""formparam"",""BenchmarkTest02685"",""SafeText""]]",false
+BenchmarkTest02693,xss,79,/benchmark/xss-05/BenchmarkTest02693,POST,BenchmarkTest02693,formparam,"[[""formparam"",""password"",""""],[""formparam"",""email"",""""],[""formparam"",""BenchmarkTest02693"",""SafeText""]]",false
+BenchmarkTest02699,cmdi,78,/benchmark/cmdi-03/BenchmarkTest02699,POST,BenchmarkTest02699,formparam,"[[""formparam"",""productID"",""""],[""formparam"",""secure"",""""],[""formparam"",""foo"",""foo""],[""formparam"",""BenchmarkTest02699"",""ECHOOO""]]",false
+BenchmarkTest02709,securecookie,614,/benchmark/securecookie-00/BenchmarkTest02709,POST,BenchmarkTest02709,formparam,"[[""formparam"",""productID"",""""],[""formparam"",""secure"",""""],[""formparam"",""foo"",""foo""],[""formparam"",""BenchmarkTest02709"",""whatever""]]",true
+BenchmarkTest02711,securecookie,614,/benchmark/securecookie-00/BenchmarkTest02711,POST,BenchmarkTest02711,formparam,"[[""formparam"",""BenchmarkTest02711"",""whatever""]]",false
+BenchmarkTest02728,sqli,89,/benchmark/sqli-06/BenchmarkTest02728,POST,BenchmarkTest02728,formparam,"[[""formparam"",""password"",""""],[""formparam"",""email"",""""],[""formparam"",""BenchmarkTest02728"",""bar""]]",false
+BenchmarkTest02731,sqli,89,/benchmark/sqli-06/BenchmarkTest02731,POST,BenchmarkTest02731,formparam,"[[""formparam"",""BenchmarkTest02731"",""bar""]]",false
+BenchmarkTest02732,sqli,89,/benchmark/sqli-06/BenchmarkTest02732,GET,BenchmarkTest02732,getparam,"[[""getparam"",""password"",""""],[""getparam"",""username"",""""],[""getparam"",""BenchmarkTest02732"",""bar""]]",false
+BenchmarkTest02736,sqli,89,/benchmark/sqli-06/BenchmarkTest02736,POST,BenchmarkTest02736,formparam,"[[""formparam"",""BenchmarkTest02736"",""bar""]]",false

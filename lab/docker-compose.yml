@@ -1,0 +1,121 @@
+# Isolated OWASP Juice Shop lab (proposal O1, NFR2, NFR3).
+#
+# juice-shop sits only on `labnet`, which is `internal: true`, so it has no route
+# to the internet. The `gateway` proxy is the only container on both networks;
+# it publishes Juice Shop on 127.0.0.1:3000 so Burp on this laptop can reach it,
+# and nothing else on your LAN can.
+#
+# Images are pinned by tag. After the first `docker compose pull`, record the
+# digests in VERSIONS.md (`make versions`) and pin to them for the final run.
+
+name: csp-lab
+
+services:
+  juice-shop:
+    image: bkimminich/juice-shop:v20.3.0
+    networks: [labnet]
+    restart: unless-stopped
+
+  gateway:
+    image: nginx:1.30.6-alpine-slim
+    depends_on: [juice-shop]
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "127.0.0.1:3000:3000"
+    networks: [labnet, hostlink]
+    restart: unless-stopped
+
+  # One-shot scanner. Not started by `up`; run with `make scan-baseline` or
+  # `make scan-full`. It sees only labnet, so it can only reach the lab.
+  zap:
+    image: zaproxy/zap-stable:2.17.0
+    profiles: [scan]
+    networks: [labnet]
+    volumes:
+      - ./reports:/zap/wrk:rw
+      - ./plans:/zap/plans:ro
+
+  # ZAP daemon for dashboard scans (Module 2). Start with `make zap-up` (needs TRIAGE_ZAP_KEY).
+  # Host networking so it reaches the lab at 127.0.0.1:3000; the API listens on 127.0.0.1:8090
+  # only and needs the key. What it may scan is decided by the dashboard's scan guard
+  # (lab allowlist, private addresses only, pinned DNS), not by this container.
+  zap-daemon:
+    image: zaproxy/zap-stable:2.17.0
+    profiles: [daemon]
+    network_mode: host
+    command: >-
+      zap.sh -daemon -host 127.0.0.1 -port 8090
+      -config api.key=${TRIAGE_ZAP_KEY:?set TRIAGE_ZAP_KEY}
+      -config api.addrs.addr.name=127.0.0.1 -config api.addrs.addr.regex=false
+    restart: "no"
+
+  # DVWA (Module 3 acceptance target). Start with `make dvwa-up` (needs TRIAGE_DVWA_DB_PASSWORD).
+  # It has its own internal network, so it cannot reach Juice Shop or the internet, and its own
+  # gateway on 127.0.0.1:4280. Login is switched off and the security level defaults to "low"
+  # (DVWA's own settings), so no lab credentials are needed. Add 127.0.0.1:4280 to
+  # TRIAGE_LAB_ALLOWLIST before scanning it.
+  dvwa-db:
+    image: mariadb:11.4@sha256:221c31c85c2243416cd7067326bc803694243bcf1d1edd3e655bee3e3124a476
+    profiles: [dvwa]
+    networks: [dvwanet]
+    environment:
+      MARIADB_RANDOM_ROOT_PASSWORD: "yes"
+      MARIADB_DATABASE: dvwa
+      MARIADB_USER: dvwa
+      MARIADB_PASSWORD: ${TRIAGE_DVWA_DB_PASSWORD:?set TRIAGE_DVWA_DB_PASSWORD}
+    restart: "no"
+
+  dvwa:
+    image: ghcr.io/digininja/dvwa@sha256:61167ec23fbf861f7d96a7beb4be3612d043d48dbc6b239d4f90d7e8cdff8115
+    profiles: [dvwa]
+    depends_on: [dvwa-db]
+    networks: [dvwanet]
+    environment:
+      DB_SERVER: dvwa-db
+      DB_PASSWORD: ${TRIAGE_DVWA_DB_PASSWORD:?set TRIAGE_DVWA_DB_PASSWORD}
+      DISABLE_AUTHENTICATION: "true"
+      DEFAULT_SECURITY_LEVEL: low
+    restart: "no"
+
+  dvwa-gateway:
+    image: nginx:1.30.6-alpine-slim
+    profiles: [dvwa]
+    depends_on: [dvwa]
+    volumes:
+      - ./nginx-dvwa.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "127.0.0.1:4280:4280"
+    networks: [dvwanet, hostlink]
+    restart: "no"
+
+  # OWASP Benchmark 1.2 (Module 6 detection ground truth). Start with `make bench-up`; Tomcat takes
+  # about a minute. It has its own internal network (no internet, no route to the other lab apps)
+  # and a TLS-passthrough gateway on 127.0.0.1:8443. The image ships the built WAR and its Maven
+  # cache, so it runs offline (-o). Add 127.0.0.1:8443 to TRIAGE_LAB_ALLOWLIST before scanning it.
+  benchmark:
+    image: owasp/benchmark@sha256:a05b4659d3b489222cc1552c58497171819cc541a22568895c9134cfbf725908
+    profiles: [bench]
+    networks: [benchnet]
+    command: ["bash", "-c", "mvn -o -q cargo:run -Pdeploy -Drunenv=remote"]
+    restart: "no"
+
+  bench-gateway:
+    image: nginx:1.30.6-alpine-slim
+    profiles: [bench]
+    depends_on: [benchmark]
+    volumes:
+      - ./nginx-benchmark.conf:/etc/nginx/nginx.conf:ro
+    ports:
+      - "127.0.0.1:8443:8443"
+    networks: [benchnet, hostlink]
+    restart: "no"
+
+networks:
+  labnet:
+    internal: true
+  dvwanet:
+    internal: true
+  benchnet:
+    internal: true
+  hostlink: {}

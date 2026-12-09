@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Runs{% endblock %}
+{% block main %}
+<div class="pagehead"><div><h1>Runs</h1><p>Every model run with the settings logged for reproducibility (FR7). Pilot runs are excluded from the results.</p></div></div>
+<div class="tablewrap">
+<table>
+  <tr><th>Run</th><th>Type</th><th>Cond.</th><th>Rep.</th><th>Model</th><th>Prompt</th><th class="num">Temp.</th><th class="num">Seed</th><th class="num">Answers</th><th class="num">Valid</th><th class="num">Mean s</th><th>Started (UTC)</th></tr>
+  {% for r in runs %}
+  <tr>
+    <td class="mono small">{{ r.run_id|truncate(28, True) }}</td>
+    <td>{% if r.is_pilot %}<span class="tag t-">pilot</span>{% else %}<span class="tag t-admin">full</span>{% endif %}</td>
+    <td>{{ r.condition }}</td><td>{{ r.repeat }}</td><td>{{ r.model }}</td><td>v{{ r.prompt_version }}</td>
+    <td class="num">{{ r.temperature }}</td><td class="num">{{ r.seed if r.seed is not none else '—' }}</td>
+    <td class="num">{{ r.n }}</td><td class="num">{{ r.valid or 0 }}</td>
+    <td class="num">{{ '%.1f'|format(r.mean_s) if r.mean_s is not none else '—' }}</td>
+    <td class="small nowrap">{{ (r.started_at or '')[:16]|replace('T', ' ') }}</td>
+  </tr>
+  {% else %}<tr><td colspan="12" class="muted">No runs yet.</td></tr>{% endfor %}
+</table>
+</div>
+{% endblock %}

@@ -1,0 +1,94 @@
+{
+  "@programName": "ZAP",
+  "@version": "2.17.0",
+  "@generated": "synthetic test fixture, not real scan output",
+  "site": [
+    {
+      "@name": "http://juice-shop:3000",
+      "@host": "juice-shop",
+      "@port": "3000",
+      "@ssl": "false",
+      "alerts": [
+        {
+          "pluginid": "10038",
+          "alertRef": "10038-1",
+          "alert": "Content Security Policy (CSP) Header Not Set",
+          "name": "Content Security Policy (CSP) Header Not Set",
+          "riskcode": "2",
+          "confidence": "3",
+          "riskdesc": "Medium (High)",
+          "desc": "<p>Content Security Policy (CSP) is an added layer of security &amp; more.</p>",
+          "instances": [
+            {
+              "uri": "http://juice-shop:3000/",
+              "method": "GET",
+              "param": "",
+              "attack": "",
+              "evidence": "",
+              "otherinfo": "",
+              "request-header": "GET http://juice-shop:3000/ HTTP/1.1\r\nHost: juice-shop:3000\r\n\r\n",
+              "request-body": "",
+              "response-header": "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=UTF-8\r\n\r\n",
+              "response-body": "<!doctype html><html><head><title>OWASP Juice Shop</title></head></html>"
+            },
+            {
+              "uri": "http://juice-shop:3000/ftp",
+              "method": "GET",
+              "param": "",
+              "attack": "",
+              "evidence": "",
+              "otherinfo": ""
+            }
+          ],
+          "count": "2",
+          "solution": "<p>Set the Content-Security-Policy header.</p>",
+          "cweid": "693",
+          "wascid": "15",
+          "sourceid": "3"
+        },
+        {
+          "pluginid": "40018",
+          "alertRef": "40018",
+          "alert": "SQL Injection",
+          "name": "SQL Injection",
+          "riskcode": "3",
+          "confidence": "1",
+          "riskdesc": "High (Low)",
+          "desc": "<p>SQL injection may be possible.</p>",
+          "instances": [
+            {
+              "uri": "http://juice-shop:3000/rest/products/search?q=%27%28",
+              "method": "GET",
+              "param": "q",
+              "attack": "'(",
+              "evidence": "SQLITE_ERROR",
+              "otherinfo": "<p>The page results were successfully manipulated.</p>",
+              "request-header": "GET http://juice-shop:3000/rest/products/search?q=%27%28 HTTP/1.1\r\nHost: juice-shop:3000\r\n\r\n",
+              "request-body": "",
+              "response-header": "HTTP/1.1 500 Internal Server Error\r\nContent-Type: text/html\r\n\r\n",
+              "response-body": "<html><body><h1>OWASP Juice Shop (Express ^4.21.0)</h1><h2>500 Error: SQLITE_ERROR: near \"(\": syntax error</h2></body></html>"
+            }
+          ],
+          "count": "1",
+          "solution": "<p>Use parameterised queries.</p>",
+          "cweid": "89",
+          "wascid": "19",
+          "sourceid": "1"
+        },
+        {
+          "pluginid": "10109",
+          "alertRef": "10109",
+          "alert": "Modern Web Application",
+          "riskcode": "0",
+          "confidence": "2",
+          "desc": "<p>The application appears to be a modern web application.</p>",
+          "instances": [
+            {"uri": "http://juice-shop:3000/", "method": "GET", "param": "", "attack": "", "evidence": "<script src=\"main.js\">", "otherinfo": ""}
+          ],
+          "cweid": "-1",
+          "wascid": "-1"
+        }
+      ]
+    }
+  ]
+}

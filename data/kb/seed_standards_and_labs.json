@@ -1,0 +1,892 @@
+{
+ "records": [
+  {
+   "id": "OWASP-A01",
+   "title": "A01 Broken Access Control",
+   "category": "Broken access control",
+   "source": "OWASP Top 10",
+   "source_url": "https://owasp.org/Top10/2021/",
+   "license": "CC BY-SA 4.0",
+   "kind": "standard",
+   "cwe": [
+    284,
+    285,
+    862,
+    863
+   ],
+   "owasp": [
+    "A01"
+   ],
+   "summary": "Users can act outside their intended permissions, for example reading another user's data or reaching admin functions.",
+   "affected_components": "Any endpoint that returns or changes data by id or role.",
+   "detection_indicators": "A normal user's session can fetch or change another account's object; admin routes answer without an admin check.",
+   "remediation": "Check authorisation on the server for every request, deny by default, and test with two different accounts.",
+   "references": [],
+   "attribution": "Summarised by the project from the source named; verify against the source before citing."
+  },
+  {
+   "id": "OWASP-A02",
+   "title": "A02 Cryptographic Failures",
+   "category": "TLS/SSL",
+   "source": "OWASP Top 10",
+   "source_url": "https://owasp.org/Top10/2021/",
+   "license": "CC BY-SA 4.0",
+   "kind": "standard",
+   "cwe": [
+    319,
+    327
+   ],
+   "owasp": [
+    "A02"
+   ],
+   "summary": "Sensitive data is sent or stored without adequate protection, for example plain HTTP, weak ciphers or weak hashing.",
+   "affected_components": "Login, payment and personal-data pages; stored credentials.",
+   "detection_indicators": "Pages served over HTTP, missing HSTS, old TLS versions, credentials in URLs.",
+   "remediation": "Use TLS everywhere, modern ciphers and strong password hashing; do not put secrets in URLs.",
+   "references": [],
+   "attribution": "Summarised by the project from the source named; verify against the source before citing."
+  },
+  {
+   "id": "OWASP-A03",
+   "title": "A03 Injection",
+   "category": "SQL injection",
+   "source": "OWASP Top 10",
+   "source_url": "https://owasp.org/Top10/2021/",
+   "license": "CC BY-SA 4.0",
+   "kind": "standard",
+   "cwe": [
+    89,
+    79,
+    78
+   ],
+   "owasp": [
+    "A03"
+   ],
+   "summary": "Untrusted input is sent to an interpreter as part of a command or query, changing its meaning. Includes SQL, OS command and script injection.",
+   "affected_components": "Search boxes, login forms, query parameters, API bodies.",
+   "detection_indicators": "Database error text in responses, changed results when input is altered, delays tied to input.",
+   "remediation": "Use parameterised queries, validate input on the server and encode output for its context.",
+   "references": [],
+   "attribution": "Summarised by the project from the source named; verify against the source before citing."
+  },
+  {
+   "id": "OWASP-A04",
+   "title": "A04 Insecure Design",
+   "category": "Security misconfiguration",
+   "source": "OWASP Top 10",
+   "source_url": "https://owasp.org/Top10/2021/",
+   "license": "CC BY-SA 4.0",
+   "kind": "standard",
+   "cwe": [],
+   "owasp": [
+    "A04"
+   ],
+   "summary": "Missing or weak security controls in the design itself, not a coding slip.",
+   "affected_components": "Business flows such as password reset and checkout.",
+   "detection_indicators": "No rate limit on sensitive actions, predictable flows, no abuse cases considered.",
+   "remediation": "Threat-model early, add abuse cases and secure design patterns.",
+   "references": [],
+   "attribution": "Summarised by the project from the source named; verify against the source before citing."
+  },
+  {
+   "id": "OWASP-A05",
+   "title": "A05 Security Misconfiguration",
+   "category": "Security misconfiguration",
+   "source": "OWASP Top 10",
+   "source_url": "https://owasp.org/Top10/2021/",
+   "license": "CC BY-SA 4.0",
+   "kind": "standard",
+   "cwe": [
+    16,
+    2,
+    942
+   ],
+   "owasp": [
+    "A05"
+   ],
+   "summary": "Insecure defaults, incomplete settings, verbose errors or unnecessary features left enabled.",
+   "affected_components": "Servers, frameworks, cloud settings, HTTP headers.",
+   "detection_indicators": "Stack traces in errors, default pages, directory listings, missing security headers, permissive CORS.",
+   "remediation": "Harden and repeat a baseline configuration, remove unused features, send security headers.",
+   "references": [],
+   "attribution": "Summarised by the project from the source named; verify against the source before citing."
+  },
+  {
+   "id": "OWASP-A06",
+   "title": "A06 Vulnerable and Outdated Components",
+   "category": "Other",
+   "source": "OWASP Top 10",
+   "source_url": "https://owasp.org/Top10/2021/",
+   "license": "CC BY-SA 4.0",
+   "kind": "standard",
+   "cwe": [
+    1104
+   ],
+   "owasp": [
+    "A06"
+   ],
+   "summary": "Using libraries or platforms with known vulnerabilities or without support.",
+   "affected_components": "Dependencies, server software.",
+   "detection_indicators": "Version banners or files that match a known vulnerable release.",
+   "remediation": "Track dependencies, update promptly, remove unused ones.",
+   "references": [],
+   "attribution": "Summarised by the project from the source named; verify against the source before citing."
+  },
+  {
+   "id": "OWASP-A07",
+   "title": "A07 Identification and Authentication Failures",
+   "category": "Authentication",
+   "source": "OWASP Top 10",
+   "source_url": "https://owasp.org/Top10/2021/",
+   "license": "CC BY-SA 4.0",
+   "kind": "standard",
+   "cwe": [
+    287,
+    307,
+    384,
+    521
+   ],
+   "owasp": [
+    "A07"
+   ],
+   "summary": "Weak login, credential or session handling lets attackers take over accounts.",
+   "affected_components": "Login, registration, password reset, session cookies.",
+   "detection_indicators": "No lockout or rate limit, weak passwords accepted, session id in the URL, no MFA option.",
+   "remediation": "Add MFA, lockout and rate limits, strong password rules and safe session handling.",
+   "references": [],
+   "attribution": "Summarised by the project from the source named; verify against the source before citing."
+  },
+  {
+   "id": "OWASP-A08",
+   "title": "A08 Software and Data Integrity Failures",
+   "category": "Other",
+   "source": "OWASP Top 10",
+   "source_url": "https://owasp.org/Top10/2021/",
+   "license": "CC BY-SA 4.0",
+   "kind": "standard",
+   "cwe": [
+    345,
+    502
+   ],
+   "owasp": [
+    "A08"
+   ],
+   "summary": "Code or data is used without checking that it is trustworthy, for example unsigned updates or unsafe deserialisation.",
+   "affected_components": "Update mechanisms, CI/CD, serialised data.",
+   "detection_indicators": "Third-party scripts loaded without integrity checks, unsigned artefacts.",
+   "remediation": "Verify signatures and integrity, review the pipeline and avoid unsafe deserialisation.",
+   "references": [],
+   "attribution": "Summarised by the project from the source named; verify against the source before citing."
+  },
+  {
+   "id": "OWASP-A09",
+   "title": "A09 Security Logging and Monitoring Failures",
+   "category": "Other",
+   "source": "OWASP Top 10",
+   "source_url": "https://owasp.org/Top10/2021/",
+   "license": "CC BY-SA 4.0",
+   "kind": "standard",
+   "cwe": [
+    778
+   ],
+   "owasp": [
+    "A09"
+   ],
+   "summary": "Attacks go unnoticed because events are not logged, monitored or acted on.",
+   "affected_components": "Authentication, access control and error handling.",
+   "detection_indicators": "No audit trail for logins and admin actions.",
+   "remediation": "Log security events with enough context and alert on suspicious patterns.",
+   "references": [],
+   "attribution": "Summarised by the project from the source named; verify against the source before citing."
+  },
+  {
+   "id": "OWASP-A10",
+   "title": "A10 Server-Side Request Forgery",
+   "category": "SSRF",
+   "source": "OWASP Top 10",
+   "source_url": "https://owasp.org/Top10/2021/",
+   "license": "CC BY-SA 4.0",
+   "kind": "standard",
+   "cwe": [
+    918
+   ],
+   "owasp": [
+    "A10"
+   ],
+   "summary": "The server fetches a URL supplied by a user, which can reach internal services.",
+   "affected_components": "Features that fetch images, webhooks or import by URL.",
+   "detection_indicators": "A parameter holding a URL that the server requests; responses that reveal internal content.",
+   "remediation": "Allow-list destinations, block internal address ranges, do not return raw responses.",
+   "references": [],
+   "attribution": "Summarised by the project from the source named; verify against the source before citing."
+  },
+  {
+   "id": "CWE-79",
+   "title": "Cross-site scripting",
+   "category": "Cross-site scripting",
+   "source": "MITRE CWE",
+   "source_url": "https://cwe.mitre.org/data/definitions/79.html",
+   "license": "CWE is free to use under MITRE's terms of use",
+   "kind": "weakness",
+   "cwe": [
+    79
+   ],
+   "owasp": [
+    "A03"
+   ],
+   "summary": "Input is placed in a page without correct encoding, so a browser may run it as script in another user's session.",
+   "affected_components": "Pages that echo or store user input: search, comments, profiles.",
+   "detection_indicators": "Input appears unencoded in the response body; the same input is stored and shown to other users.",
+   "remediation": "Encode output for its context (HTML, attribute, script, URL), use a Content-Security-Policy and framework auto-escaping.",
+   "references": [],
+   "attribution": "Summarised by the project from the source named; verify against the source before citing."
+  },
+  {
+   "id": "CWE-89",
+   "title": "SQL injection",
+   "category": "SQL injection",
+   "source": "MITRE CWE",
+   "source_url": "https://cwe.mitre.org/data/definitions/89.html",
+   "license": "CWE is free to use under MITRE's terms of use",
+   "kind": "weakness",
+   "cwe": [
+    89
+   ],
+   "owasp": [
+    "A03"
+   ],
+   "summary": "Input becomes part of a SQL query and changes its logic.",
+   "affected_components": "Parameters used in database queries: login, search, filters, ids.",
+   "detection_indicators": "SQL error text, behaviour that changes when quote characters are sent, response differences between true and false conditions.",
+   "remediation": "Parameterised queries or an ORM, least-privilege database accounts, input validation.",
+   "references": [],
+   "attribution": "Summarised by the project from the source named; verify against the source before citing."
+  },
+  {
+   "id": "CWE-352",
+   "title": "Cross-site request forgery",
+   "category": "CSRF",
+   "source": "MITRE CWE",
+   "source_url": "https://cwe.mitre.org/data/definitions/352.html",
+   "license": "CWE is free to use under MITRE's terms of use",
+   "kind": "weakness",
+   "cwe": [
+    352
+   ],
+   "owasp": [
+    "A01"
+   ],
+   "summary": "A state-changing request can be triggered by another site because the server cannot tell it was not intended by the user.",
+   "affected_components": "Forms and APIs that change data using cookies for authentication.",
+   "detection_indicators": "State-changing requests accepted without an anti-forgery token and with a cookie that is sent cross-site.",
+   "remediation": "Anti-CSRF tokens, SameSite cookies, check Origin or Referer for sensitive actions.",
+   "references": [],
+   "attribution": "Summarised by the project from the source named; verify against the source before citing."
+  },
+  {
+   "id": "CWE-918",
+   "title": "Server-side request forgery",
+   "category": "SSRF",
+   "source": "MITRE CWE",
+   "source_url": "https://cwe.mitre.org/data/definitions/918.html",
+   "license": "CWE is free to use under MITRE's terms of use",
+   "kind": "weakness",
+   "cwe": [
+    918
+   ],
+   "owasp": [
+    "A10"
+   ],
+   "summary": "The server requests a destination chosen by the user, allowing access to internal systems.",
+   "affected_components": "URL fetch and import features.",
+   "detection_indicators": "A user-supplied URL parameter and responses or timing that reflect internal targets.",
+   "remediation": "Allow-list hosts, resolve and check addresses, block private ranges.",
+   "references": [],
+   "attribution": "Summarised by the project from the source named; verify against the source before citing."
+  },
+  {
+   "id": "CWE-639",
+   "title": "Insecure direct object reference",
+   "category": "IDOR",
+   "source": "MITRE CWE",
+   "source_url": "https://cwe.mitre.org/data/definitions/639.html",
+   "license": "CWE is free to use under MITRE's terms of use",
+   "kind": "weakness",
+   "cwe": [
+    639
+   ],
+   "owasp": [
+    "A01"
+   ],
+   "summary": "An object is reached by an id the user controls, with no check that the user may access it.",
+   "affected_components": "Endpoints like /orders/{id} or /baskets/{id}.",
+   "detection_indicators": "Changing an id returns another user's object with the same session.",
+   "remediation": "Authorise every object access on the server, use indirect or unguessable references as an extra layer.",
+   "references": [],
+   "attribution": "Summarised by the project from the source named; verify against the source before citing."
+  },
+  {
+   "id": "CWE-22",
+   "title": "Path traversal",
+   "category": "Directory traversal",
+   "source": "MITRE CWE",
+   "source_url": "https://cwe.mitre.org/data/definitions/22.html",
+   "license": "CWE is free to use under MITRE's terms of use",
+   "kind": "weakness",
+   "cwe": [
+    22
+   ],
+   "owasp": [
+    "A01"
+   ],
+   "summary": "A file path built from input can leave the intended folder.",
+   "affected_components": "File download, image and template loaders.",
+   "detection_indicators": "A path parameter that returns file content; error messages naming server paths.",
+   "remediation": "Use an allow-list of files, canonicalise paths and keep files outside the web root.",
+   "references": [],
+   "attribution": "Summarised by the project from the source named; verify against the source before citing."
+  },
+  {
+   "id": "CWE-78",
+   "title": "OS command injection",
+   "category": "Command injection",
+   "source": "MITRE CWE",
+   "source_url": "https://cwe.mitre.org/data/definitions/78.html",
+   "license": "CWE is free to use under MITRE's terms of use",
+   "kind": "weakness",
+   "cwe": [
+    78
+   ],
+   "owasp": [
+    "A03"
+   ],
+   "summary": "Input reaches a system shell command and changes it.",
+   "affected_components": "Features that call external programs: ping tools, converters.",
+   "detection_indicators": "Command output or timing differences linked to input in a parameter that feeds a tool.",
+   "remediation": "Avoid shells, use safe APIs with argument lists, validate input strictly.",
+   "references": [],
+   "attribution": "Summarised by the project from the source named; verify against the source before citing."
+  },
+  {
+   "id": "CWE-434",
+   "title": "Unrestricted file upload",
+   "category": "File upload",
+   "source": "MITRE CWE",
+   "source_url": "https://cwe.mitre.org/data/definitions/434.html",
+   "license": "CWE is free to use under MITRE's terms of use",
+   "kind": "weakness",
+   "cwe": [
+    434
+   ],
+   "owasp": [
+    "A04"
+   ],
+   "summary": "An upload accepts dangerous file types or stores them where they can be run.",
+   "affected_components": "Avatar, document and import uploads.",
+   "detection_indicators": "Files of unexpected types accepted and later reachable by URL.",
+   "remediation": "Check type and content on the server, rename files, store outside the web root, scan uploads.",
+   "references": [],
+   "attribution": "Summarised by the project from the source named; verify against the source before citing."
+  },
+  {
+   "id": "CWE-611",
+   "title": "XML external entity processing",
+   "category": "XXE",
+   "source": "MITRE CWE",
+   "source_url": "https://cwe.mitre.org/data/definitions/611.html",
+   "license": "CWE is free to use under MITRE's terms of use",
+   "kind": "weakness",
+   "cwe": [
+    611
+   ],
+   "owasp": [
+    "A05"
+   ],
+   "summary": "An XML parser resolves external entities from untrusted input.",
+   "affected_components": "XML upload and SOAP endpoints.",
+   "detection_indicators": "XML input accepted with a document type declaration and errors that mention entity resolution.",
+   "remediation": "Disable external entities and DTDs in the parser.",
+   "references": [],
+   "attribution": "Summarised by the project from the source named; verify against the source before citing."
+  },
+  {
+   "id": "CWE-601",
+   "title": "Open redirect",
+   "category": "Open redirect",
+   "source": "MITRE CWE",
+   "source_url": "https://cwe.mitre.org/data/definitions/601.html",
+   "license": "CWE is free to use under MITRE's terms of use",
+   "kind": "weakness",
+   "cwe": [
+    601
+   ],
+   "owasp": [
+    "A01"
+   ],
+   "summary": "A redirect target taken from input lets attackers send users to other sites.",
+   "affected_components": "Login and logout flows with a redirect or next parameter.",
+   "detection_indicators": "A parameter holding a URL that the response redirects to without checks.",
+   "remediation": "Allow-list redirect targets or use fixed destinations.",
+   "references": [],
+   "attribution": "Summarised by the project from the source named; verify against the source before citing."
+  },
+  {
+   "id": "CWE-200",
+   "title": "Exposure of sensitive information",
+   "category": "Information disclosure",
+   "source": "MITRE CWE",
+   "source_url": "https://cwe.mitre.org/data/definitions/200.html",
+   "license": "CWE is free to use under MITRE's terms of use",
+   "kind": "weakness",
+   "cwe": [
+    200,
+    209
+   ],
+   "owasp": [
+    "A05"
+   ],
+   "summary": "The application reveals information that helps attackers, such as versions, paths, internal ids or personal data.",
+   "affected_components": "Error pages, headers, comments, debug endpoints.",
+   "detection_indicators": "Version banners, stack traces, internal addresses or secrets in responses.",
+   "remediation": "Return generic errors, remove debug output, trim headers and comments.",
+   "references": [],
+   "attribution": "Summarised by the project from the source named; verify against the source before citing."
+  },
+  {
+   "id": "CWE-693",
+   "title": "Protection mechanism failure (CWE-693; missing CSP example)",
+   "category": "Security headers",
+   "source": "MITRE CWE",
+   "source_url": "https://cwe.mitre.org/data/definitions/693.html",
+   "license": "CWE is free to use under MITRE's terms of use",
+   "kind": "weakness",
+   "cwe": [],
+   "owasp": [
+    "A05"
+   ],
+   "summary": "CWE-693 is a broad, discouraged mapping for a missing or inadequate protection mechanism. A missing Content-Security-Policy header can be an example, but use a more specific CWE when mapping an observed issue.",
+   "affected_components": "All HTML responses.",
+   "detection_indicators": "The Content-Security-Policy response header is absent.",
+   "remediation": "Send a restrictive Content-Security-Policy and test it in report-only mode first.",
+   "references": [],
+   "attribution": "Summarised by the project from the source named; verify against the source before citing."
+  },
+  {
+   "id": "CWE-1021",
+   "title": "Clickjacking: missing framing protection",
+   "category": "Security headers",
+   "source": "MITRE CWE",
+   "source_url": "https://cwe.mitre.org/data/definitions/1021.html",
+   "license": "CWE is free to use under MITRE's terms of use",
+   "kind": "weakness",
+   "cwe": [
+    1021
+   ],
+   "owasp": [
+    "A05"
+   ],
+   "summary": "The page can be shown inside another site's frame because no framing policy is sent.",
+   "affected_components": "Pages with sensitive actions.",
+   "detection_indicators": "No X-Frame-Options and no frame-ancestors directive.",
+   "remediation": "Send frame-ancestors in a CSP or X-Frame-Options.",
+   "references": [],
+   "attribution": "Summarised by the project from the source named; verify against the source before citing."
+  },
+  {
+   "id": "CWE-942",
+   "title": "Overly permissive cross-domain policy",
+   "category": "Security misconfiguration",
+   "source": "MITRE CWE",
+   "source_url": "https://cwe.mitre.org/data/definitions/942.html",
+   "license": "CWE is free to use under MITRE's terms of use",
+   "kind": "weakness",
+   "cwe": [
+    942
+   ],
+   "owasp": [
+    "A05"
+   ],
+   "summary": "Cross-origin settings, such as a wildcard Access-Control-Allow-Origin, allow more sites to read responses than intended.",
+   "affected_components": "APIs and static resources.",
+   "detection_indicators": "Access-Control-Allow-Origin set to a wildcard or reflecting any origin, especially with credentials.",
+   "remediation": "List trusted origins, never combine a wildcard with credentials, and judge each resource by its sensitivity.",
+   "references": [],
+   "attribution": "Summarised by the project from the source named; verify against the source before citing."
+  },
+  {
+   "id": "CWE-614",
+   "title": "Cookie without the Secure attribute",
+   "category": "Session management",
+   "source": "MITRE CWE",
+   "source_url": "https://cwe.mitre.org/data/definitions/614.html",
+   "license": "CWE is free to use under MITRE's terms of use",
+   "kind": "weakness",
+   "cwe": [
+    614
+   ],
+   "owasp": [
+    "A05"
+   ],
+   "summary": "A cookie can be sent over unencrypted connections.",
+   "affected_components": "Session and authentication cookies.",
+   "detection_indicators": "Set-Cookie header without Secure on an HTTPS site.",
+   "remediation": "Set Secure, HttpOnly and SameSite on cookies.",
+   "references": [],
+   "attribution": "Summarised by the project from the source named; verify against the source before citing."
+  },
+  {
+   "id": "CWE-307",
+   "title": "Improper restriction of authentication attempts",
+   "category": "Authentication",
+   "source": "MITRE CWE",
+   "source_url": "https://cwe.mitre.org/data/definitions/307.html",
+   "license": "CWE is free to use under MITRE's terms of use",
+   "kind": "weakness",
+   "cwe": [
+    307
+   ],
+   "owasp": [
+    "A07"
+   ],
+   "summary": "There is no limit on failed logins, so passwords can be guessed.",
+   "affected_components": "Login and MFA endpoints.",
+   "detection_indicators": "Many failed attempts are accepted with no lockout, delay or challenge.",
+   "remediation": "Rate limit and lock accounts, add MFA, monitor failures.",
+   "references": [],
+   "attribution": "Summarised by the project from the source named; verify against the source before citing."
+  },
+  {
+   "id": "CWE-1462",
+   "title": "Improper session management",
+   "category": "Session management",
+   "source": "MITRE CWE",
+   "source_url": "https://cwe.mitre.org/data/definitions/1462.html",
+   "license": "CWE is free to use under MITRE's terms of use",
+   "kind": "weakness",
+   "cwe": [
+    1462
+   ],
+   "owasp": [
+    "A07"
+   ],
+   "summary": "Session handling is not properly managed through creation and its lifetime; problems can include inadequate expiry or invalidation.",
+   "affected_components": "Session tokens and JWTs.",
+   "detection_indicators": "A token still works after logout, or has no expiry.",
+   "remediation": "Set expiry, revoke on logout and password change.",
+   "references": [],
+   "attribution": "Summarised by the project from the source named; verify against the source before citing."
+  },
+  {
+   "id": "CWE-319",
+   "title": "Cleartext transmission of sensitive information",
+   "category": "TLS/SSL",
+   "source": "MITRE CWE",
+   "source_url": "https://cwe.mitre.org/data/definitions/319.html",
+   "license": "CWE is free to use under MITRE's terms of use",
+   "kind": "weakness",
+   "cwe": [
+    319
+   ],
+   "owasp": [
+    "A02"
+   ],
+   "summary": "Sensitive data is sent without encryption.",
+   "affected_components": "Login and API traffic over HTTP.",
+   "detection_indicators": "Forms or APIs reachable over plain HTTP, missing HSTS.",
+   "remediation": "Redirect to HTTPS and send Strict-Transport-Security.",
+   "references": [],
+   "attribution": "Summarised by the project from the source named; verify against the source before citing."
+  },
+  {
+   "id": "WSTG-INPV",
+   "title": "Testing for injection and input validation",
+   "category": "SQL injection",
+   "source": "OWASP WSTG",
+   "source_url": "https://owasp.org/www-project-web-security-testing-guide/v42/4-Web_Application_Security_Testing/07-Input_Validation_Testing/",
+   "license": "CC BY-SA 4.0",
+   "kind": "technique",
+   "cwe": [],
+   "owasp": [
+    "A03"
+   ],
+   "summary": "The WSTG input-validation tests describe how to check whether input is validated, encoded and parameterised, for SQL, script, command and XML handling.",
+   "affected_components": "Every input point.",
+   "detection_indicators": "Differences in responses and errors when harmless variations of input are sent.",
+   "remediation": "Follow the matching WSTG test, keep tests non-destructive and record what was observed.",
+   "references": [],
+   "attribution": "Summarised by the project from the source named; verify against the source before citing."
+  },
+  {
+   "id": "WSTG-ATHZ",
+   "title": "Testing authorisation",
+   "category": "Broken access control",
+   "source": "OWASP WSTG",
+   "source_url": "https://owasp.org/www-project-web-security-testing-guide/v42/4-Web_Application_Security_Testing/05-Authorization_Testing/",
+   "license": "CC BY-SA 4.0",
+   "kind": "technique",
+   "cwe": [],
+   "owasp": [
+    "A01"
+   ],
+   "summary": "The WSTG authorisation tests check path traversal, bypass of authorisation schemas, privilege escalation and insecure direct object references.",
+   "affected_components": "Object ids, roles, hidden functions.",
+   "detection_indicators": "Requests with another user's session or no session returning protected data.",
+   "remediation": "Test with at least two accounts and compare results.",
+   "references": [],
+   "attribution": "Summarised by the project from the source named; verify against the source before citing."
+  },
+  {
+   "id": "WSTG-CONF",
+   "title": "Testing configuration and deployment",
+   "category": "Security misconfiguration",
+   "source": "OWASP WSTG",
+   "source_url": "https://owasp.org/www-project-web-security-testing-guide/v42/4-Web_Application_Security_Testing/02-Configuration_and_Deployment_Management_Testing/",
+   "license": "CC BY-SA 4.0",
+   "kind": "technique",
+   "cwe": [],
+   "owasp": [
+    "A05"
+   ],
+   "summary": "The WSTG v4.2 configuration and deployment tests cover network and platform configuration, file-extension handling, old backup and unreferenced files, admin interfaces, HTTP methods, HTTP Strict Transport Security, RIA cross-domain policy files, file permissions, subdomain takeover and cloud storage.",
+   "affected_components": "Server and framework settings.",
+   "detection_indicators": "Unneeded HTTP methods enabled, a missing or weak HSTS header, permissive cross-domain policy files, reachable backup or admin files, and default platform settings.",
+   "remediation": "Compare against a hardening baseline and confirm each result in context.",
+   "references": [],
+   "attribution": "Summarised by the project from the source named; verify against the source before citing."
+  },
+  {
+   "id": "JS-SQLI",
+   "title": "Juice Shop: SQL injection in login and search",
+   "category": "SQL injection",
+   "source": "OWASP Juice Shop",
+   "source_url": "https://pwning.owasp-juice.shop/",
+   "license": "CC BY-NC-ND 4.0 (Pwning OWASP Juice Shop guide; summary written in the project's own words)",
+   "kind": "case",
+   "cwe": [
+    89
+   ],
+   "owasp": [
+    "A03"
+   ],
+   "summary": "Juice Shop includes challenges where database queries are built from input, such as the login form and product search, so it is a lab example of SQL injection.",
+   "affected_components": "Login and product search endpoints.",
+   "detection_indicators": "Database error text and behaviour changes in responses from the login and search routes.",
+   "remediation": "In a real app: parameterised queries. In the lab: use this to check whether a scanner alert has real evidence.",
+   "references": [],
+   "attribution": "Summarised by the project from the source named; verify against the source before citing."
+  },
+  {
+   "id": "JS-XSS",
+   "title": "Juice Shop: cross-site scripting challenges",
+   "category": "Cross-site scripting",
+   "source": "OWASP Juice Shop",
+   "source_url": "https://pwning.owasp-juice.shop/",
+   "license": "CC BY-NC-ND 4.0 (Pwning OWASP Juice Shop guide; summary written in the project's own words)",
+   "kind": "case",
+   "cwe": [
+    79
+   ],
+   "owasp": [
+    "A03"
+   ],
+   "summary": "Juice Shop has reflected, DOM-based and stored scripting challenges where input is shown without encoding.",
+   "affected_components": "Search, tracking and feedback features.",
+   "detection_indicators": "Input echoed back into the page without encoding.",
+   "remediation": "Output encoding and a Content-Security-Policy.",
+   "references": [],
+   "attribution": "Summarised by the project from the source named; verify against the source before citing."
+  },
+  {
+   "id": "JS-ACCESS",
+   "title": "Juice Shop: broken access control and IDOR",
+   "category": "IDOR",
+   "source": "OWASP Juice Shop",
+   "source_url": "https://pwning.owasp-juice.shop/",
+   "license": "CC BY-NC-ND 4.0 (Pwning OWASP Juice Shop guide; summary written in the project's own words)",
+   "kind": "case",
+   "cwe": [
+    639,
+    285
+   ],
+   "owasp": [
+    "A01"
+   ],
+   "summary": "Some Juice Shop endpoints return or change objects such as baskets and reviews by id without checking ownership.",
+   "affected_components": "Basket and review APIs.",
+   "detection_indicators": "A logged-in user can reach another user's object by changing the id.",
+   "remediation": "Check ownership on the server for every object request.",
+   "references": [],
+   "attribution": "Summarised by the project from the source named; verify against the source before citing."
+  },
+  {
+   "id": "JS-MISCONF",
+   "title": "Juice Shop: security misconfiguration and exposed files",
+   "category": "Information disclosure",
+   "source": "OWASP Juice Shop",
+   "source_url": "https://pwning.owasp-juice.shop/",
+   "license": "CC BY-NC-ND 4.0 (Pwning OWASP Juice Shop guide; summary written in the project's own words)",
+   "kind": "case",
+   "cwe": [
+    200,
+    538
+   ],
+   "owasp": [
+    "A05"
+   ],
+   "summary": "Juice Shop exposes verbose errors, a metrics endpoint and a public files folder by design, to practise finding misconfiguration.",
+   "affected_components": "Error handler, /metrics, /ftp.",
+   "detection_indicators": "Stack traces in errors, a listing of files, metrics readable without a login.",
+   "remediation": "Return generic errors, protect operational endpoints, do not publish internal files.",
+   "references": [],
+   "attribution": "Summarised by the project from the source named; verify against the source before citing."
+  },
+  {
+   "id": "JS-REDIRECT",
+   "title": "Juice Shop: unvalidated redirect",
+   "category": "Open redirect",
+   "source": "OWASP Juice Shop",
+   "source_url": "https://pwning.owasp-juice.shop/",
+   "license": "CC BY-NC-ND 4.0 (Pwning OWASP Juice Shop guide; summary written in the project's own words)",
+   "kind": "case",
+   "cwe": [
+    601
+   ],
+   "owasp": [
+    "A01"
+   ],
+   "summary": "Juice Shop has a redirect feature that checks the target in a weak way.",
+   "affected_components": "Redirect endpoint.",
+   "detection_indicators": "A parameter holding a URL that is followed after a weak check.",
+   "remediation": "Use an allow-list of redirect targets.",
+   "references": [],
+   "attribution": "Summarised by the project from the source named; verify against the source before citing."
+  },
+  {
+   "id": "DVWA-SQLI",
+   "title": "DVWA: SQL injection module",
+   "category": "SQL injection",
+   "source": "DVWA",
+   "source_url": "https://github.com/digininja/DVWA",
+   "license": "GPL-3.0",
+   "kind": "case",
+   "cwe": [
+    89
+   ],
+   "owasp": [
+    "A03"
+   ],
+   "summary": "DVWA includes a SQL injection page, with several security levels, where an id parameter is placed in a query.",
+   "affected_components": "User id lookup page.",
+   "detection_indicators": "Database errors and result changes when the id input is altered.",
+   "remediation": "Parameterised queries; in the lab, compare behaviour across security levels.",
+   "references": [],
+   "attribution": "Summarised by the project from the source named; verify against the source before citing."
+  },
+  {
+   "id": "DVWA-XSS",
+   "title": "DVWA: reflected, stored and DOM scripting modules",
+   "category": "Cross-site scripting",
+   "source": "DVWA",
+   "source_url": "https://github.com/digininja/DVWA",
+   "license": "GPL-3.0",
+   "kind": "case",
+   "cwe": [
+    79
+   ],
+   "owasp": [
+    "A03"
+   ],
+   "summary": "DVWA has three scripting pages that echo, store or process input in the browser without safe encoding at the low levels.",
+   "affected_components": "Name, guestbook and language pages.",
+   "detection_indicators": "Input appears in the page without encoding.",
+   "remediation": "Output encoding and a Content-Security-Policy.",
+   "references": [],
+   "attribution": "Summarised by the project from the source named; verify against the source before citing."
+  },
+  {
+   "id": "DVWA-CSRF",
+   "title": "DVWA: CSRF module",
+   "category": "CSRF",
+   "source": "DVWA",
+   "source_url": "https://github.com/digininja/DVWA",
+   "license": "GPL-3.0",
+   "kind": "case",
+   "cwe": [
+    352
+   ],
+   "owasp": [
+    "A01"
+   ],
+   "summary": "DVWA has a password-change form that accepts requests without an anti-forgery token at the low level.",
+   "affected_components": "Change-password page.",
+   "detection_indicators": "A state-changing GET or POST accepted with no token.",
+   "remediation": "Anti-CSRF tokens and SameSite cookies.",
+   "references": [],
+   "attribution": "Summarised by the project from the source named; verify against the source before citing."
+  },
+  {
+   "id": "DVWA-CMDI",
+   "title": "DVWA: command injection module",
+   "category": "Command injection",
+   "source": "DVWA",
+   "source_url": "https://github.com/digininja/DVWA",
+   "license": "GPL-3.0",
+   "kind": "case",
+   "cwe": [
+    78
+   ],
+   "owasp": [
+    "A03"
+   ],
+   "summary": "DVWA has a ping page that passes input to a system command at the low level.",
+   "affected_components": "Ping tool page.",
+   "detection_indicators": "Command output or errors tied to the address input.",
+   "remediation": "Avoid shells and use safe APIs with fixed arguments.",
+   "references": [],
+   "attribution": "Summarised by the project from the source named; verify against the source before citing."
+  },
+  {
+   "id": "DVWA-UPLOAD",
+   "title": "DVWA: file upload module",
+   "category": "File upload",
+   "source": "DVWA",
+   "source_url": "https://github.com/digininja/DVWA",
+   "license": "GPL-3.0",
+   "kind": "case",
+   "cwe": [
+    434
+   ],
+   "owasp": [
+    "A04"
+   ],
+   "summary": "DVWA has an upload page that accepts files with little checking at the low level.",
+   "affected_components": "Upload page.",
+   "detection_indicators": "Files of unexpected type accepted and reachable by URL.",
+   "remediation": "Validate type and content, rename and store outside the web root.",
+   "references": [],
+   "attribution": "Summarised by the project from the source named; verify against the source before citing."
+  },
+  {
+   "id": "DVWA-AUTH",
+   "title": "DVWA: brute force, weak session ids",
+   "category": "Authentication",
+   "source": "DVWA",
+   "source_url": "https://github.com/digininja/DVWA",
+   "license": "GPL-3.0",
+   "kind": "case",
+   "cwe": [
+    307,
+    330
+   ],
+   "owasp": [
+    "A07"
+   ],
+   "summary": "DVWA has a login with no lockout and a page that creates predictable session ids at the low level.",
+   "affected_components": "Brute-force and weak-session-id pages.",
+   "detection_indicators": "Repeated login attempts accepted without delay; session ids that follow a visible pattern.",
+   "remediation": "Lockout and rate limits; random, long session ids.",
+   "references": [],
+   "attribution": "Summarised by the project from the source named; verify against the source before citing."
+  }
+ ]
+}

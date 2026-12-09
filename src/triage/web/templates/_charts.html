@@ -1,0 +1,13 @@
+{% macro risk_bars(risk, title) %}
+{% set order = ['High', 'Medium', 'Low', 'Informational', 'Unknown'] %}
+{% set top = [1] %}{% for k in order %}{% if top.append(risk.get(k, 0)) %}{% endif %}{% endfor %}
+<div class="panel bars">
+  <svg viewBox="0 0 480 {{ 12 + order|length * 24 }}" role="img" aria-label="{{ title }}">
+    {% for k in order %}{% set n = risk.get(k, 0) %}{% set y = 6 + loop.index0 * 24 %}
+    <text x="0" y="{{ y + 13 }}" font-size="11" fill="currentColor">{{ k }}</text>
+    <rect x="100" y="{{ y }}" width="{{ n / (top|max) * 300 }}" height="16" fill="var(--accent)"/>
+    <text x="{{ 106 + n / (top|max) * 300 }}" y="{{ y + 13 }}" font-size="11" fill="currentColor">{{ n }}</text>
+    {% endfor %}
+  </svg>
+</div>
+{% endmacro %}

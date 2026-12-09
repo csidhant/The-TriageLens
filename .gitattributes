@@ -1,0 +1,16 @@
+# Text files use LF in the repository; Windows scripts keep CRLF.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+# Binary study data: never diff or change line endings.
+*.db binary
+*.ods binary
+*.zip binary
+*.tar.gz binary
+*.gz binary
+# Study data, results and scoring sheets are stored byte for byte (no line-ending changes), so a clone
+# matches the sha256 values recorded in docs/project_log.md.
+data/** -text
+results/** -text
+scoring/** -text
+lab/reports/** -text

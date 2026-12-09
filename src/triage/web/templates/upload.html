@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% from "_charts.html" import risk_bars %}
+{% block title %}Report {{ u['id'] }}{% endblock %}
+{% block main %}
+<div class="pagehead"><div><h1>Report {{ u['id'] }}: {{ u['filename'] }}</h1>
+  <p>{{ kind }}, uploaded by {{ u['username'] }}. SHA-256 <code>{{ u['sha256'] }}</code></p></div></div>
+<div class="grid g4">
+  <div class="stat"><div class="k">Findings</div><div class="v">{{ total }}</div><div class="s">alert instances</div></div>
+  {% for k, v in risk.items() %}<div class="stat"><div class="k">{{ k }}</div><div class="v">{{ v }}</div><div class="s">scanner risk</div></div>{% endfor %}
+</div>
+<h2>Scanner risk</h2>
+{{ risk_bars(risk, "Findings by scanner risk") }}
+<h2>By category</h2>
+<div class="tablewrap"><table><tr><th>Category</th><th class="num">Findings</th></tr>
+  {% for c, n in cats %}<tr><td>{{ c }}</td><td class="num">{{ n }}</td></tr>{% endfor %}</table></div>
+<h2>Findings{% if total > findings|length %} (first {{ findings|length }} of {{ total }}){% endif %}</h2>
+<div class="tablewrap"><table>
+  <tr><th>Name</th><th>Method</th><th>URL</th><th>Parameter</th><th>CWE</th><th>Risk</th><th>Confidence</th></tr>
+  {% for f in findings %}<tr><td>{{ f.name }}</td><td>{{ f.method }}</td><td class="small">{{ f.url|truncate(80) }}</td><td>{{ f.parameter }}</td>
+    <td>{{ f.cwe or '' }}</td><td>{{ f.scanner_risk or '' }}</td><td>{{ f.scanner_confidence or '' }}</td></tr>{% endfor %}
+</table></div>
+<form method="post" action="{{ url_for('upload_delete', uid=u['id']) }}" class="inline"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="danger" type="submit">Delete this upload</button></form>
+<a href="{{ url_for('upload_csv', uid=u['id']) }}">Download findings (CSV)</a>
+<p class="small muted">This report is not in the study register. To use it in the study, import the original file with the command line.</p>
+{% endblock %}

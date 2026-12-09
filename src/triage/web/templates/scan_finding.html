@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}{{ f['name'] }}{% endblock %}
+{% block head %}{% if busy %}<meta http-equiv="refresh" content="5">{% endif %}{% endblock %}
+{% block main %}
+{% set d = f.decision %}
+<div class="pagehead"><div><h1>{{ f['name'] }}</h1>
+  <p class="mono small">{{ f['url'] }}{% if f['param'] %} · param {{ f['param'] }}{% endif %}</p></div>
+  <a class="small" href="{{ url_for('scan_detail', jid=j['id']) }}">Scan {{ j['id'] }}</a></div>
+
+<div class="panel">
+  <p>Final class: <span class="cls cls-{{ d.final|replace(' ', '-') }} {{ 'cls-confirmed' if d.final == 'Confirmed' else ('cls-ai' if d.decided_by == 'AI interpretation' else '') }}">{{ d.final }}</span>
+    <span class="small muted">decided by {{ d.decided_by }}{% if d.who %} ({{ d.who }}, {{ d.when[:16]|replace('T', ' ') }} UTC){% endif %}</span></p>
+  {% for n in d.notes %}<p class="small"><b>Note:</b> {{ n }}</p>{% endfor %}
+  <p class="small muted">Confirmed comes only from a deterministic verifier or a person. The AI's class is advisory.</p>
+</div>
+
+<div class="layer layer-scanner">
+  <h3>1. Scanner evidence <span class="small muted">(what the tool reported)</span></h3>
+  <dl class="kv small">
+    <dt>Reported by</dt><dd class="mono">{{ f['engine'] }}:{{ f['rule_id'] }}</dd>
+    <dt>Severity / confidence</dt><dd>{{ f['severity'] }} / {{ f['confidence'] or 'unknown' }}</dd>
+    <dt>Category</dt><dd>{{ f['category'] }} ({{ f.category_mode or 'no mode' }})</dd>
+    <dt>CWE / WSTG / Top 10</dt><dd>{{ f['cwe']|join(', ') or '—' }} / {{ f['wstg']|join(', ') or '—' }} / {{ f['owasp_top10']|join(', ') or '—' }}</dd>
+  </dl>
+  {% if f['evidence_match'] %}<p class="small"><b>Matched:</b> <code>{{ f['evidence_match'] }}</code></p>{% endif %}
+  {% if f['evidence_request'] %}<p class="small"><b>Request</b></p><pre>{{ f['evidence_request'] }}</pre>{% endif %}
+  {% if f['evidence_response'] %}<p class="small"><b>Response (excerpt, secrets redacted)</b></p><pre>{{ f['evidence_response'] }}</pre>{% endif %}
+  {% if f['remediation'] %}<p class="small"><b>Scanner's fix advice:</b> {{ f['remediation'] }}</p>{% endif %}
+</div>
+
+<div class="layer layer-ai">
+  <h3>2. AI interpretation <span class="tag">AI, not verified</span></h3>
+  {% if f.injection %}
+  <div class="notice warn" role="note">
+    <p><b>Possible prompt injection in the evidence.</b> The target's response contains text aimed at an AI, so the AI's class below may have been steered. Judge this finding from the evidence, not the AI's class.</p>
+    <ul class="small">{% for h in f.injection %}<li>{{ h.reason }} ({{ h.field }}): <code>{{ h.text }}</code></li>{% endfor %}</ul>
+  </div>
+  {% endif %}
+  {% set a = f.ai %}
+  {% if a %}
+  <p>AI class: <span class="cls cls-ai cls-{{ a.level|replace(' ', '-') }}">{{ a.level }}</span> <span class="small muted">{{ a.model }} · prompt {{ a.prompt_version }} · {{ '%.1f'|format(a.latency_s or 0) }} s · asked by {{ a.by }} at {{ a.at[:16]|replace('T', ' ') }} UTC</span></p>
+  {% if a.output %}{% set o = a.output %}
+  <p>{{ o.explanation }}</p>
+  <dl class="kv small">
+    <dt>Verdict</dt><dd>{{ o.verdict|replace('_', ' ') }}</dd>
+    <dt>Condition present</dt><dd>{{ o.condition_present.answer }}{% if o.condition_present.evidence_ids %} ({{ o.condition_present.evidence_ids|join(', ') }}){% endif %}</dd>
+    <dt>Resource sensitivity</dt><dd>{{ o.resource_sensitivity }}</dd>
+    <dt>Missing evidence</dt><dd>{% if o.missing_evidence %}<ul>{% for m in o.missing_evidence %}<li>{{ m }}</li>{% endfor %}</ul>{% else %}none listed{% endif %}</dd>
+    <dt>Safe manual check</dt><dd>{{ o.validation_step }}</dd>
+    <dt>Suggested fix</dt><dd>{{ o.remediation }}</dd>
+  </dl>
+  {% for q in o.condition_present.quotes %}<pre><b>{{ q.evidence_id }}</b> (condition): {{ q.text }}</pre>{% endfor %}
+  {% for q in o.exploitability_evidence %}<pre><b>{{ q.evidence_id }}</b> (exploitability): {{ q.text }}</pre>{% endfor %}
+  <p class="small">Citation check: {% if a.checker %}{% if a.checker.passed %}<span class="tag t-ok">passed</span>{% else %}<span class="tag t-bad">{{ a.checker.failures }} problem(s)</span>{% endif %}{% else %}—{% endif %}</p>
+  {% else %}<p class="muted">The model's answer was not valid; a person must check this finding.</p>{% endif %}
+  {% if a.flags %}<p class="small muted">Why this class: {{ a.flags|join('; ') }}</p>{% endif %}
+  <p class="small muted">Background knowledge (not evidence): {% for k in a.retrieved %}K{{ loop.index }} {{ k.title }}{% if not loop.last %}; {% endif %}{% else %}none{% endfor %}. Withheld: {{ a.excluded_tags|replace('+', ', ') }}.</p>
+  {% else %}<p class="muted">Not analysed.</p>{% endif %}
+  {% if busy %}<p class="small">An AI analysis is running ({{ busy['done'] }} of {{ busy['total'] }}). This page refreshes.</p>
+  {% else %}<form method="post" action="{{ url_for('scan_analyse', jid=j['id']) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <input type="hidden" name="finding" value="{{ f['id'] }}"><button type="submit">{{ 'Analyse again' if f.ai else 'Analyse' }} with {{ model }}</button></form>{% endif %}
+</div>
+
+<div class="layer layer-manual">
+  <h3>3. Verification <span class="small muted">(verifier or person, with who and when)</span></h3>
+  {% if f.verifications %}<div class="tablewrap"><table><tr><th>When (UTC)</th><th>Who</th><th>Kind</th><th>Result</th><th>Detail</th></tr>
+    {% for v in f.verifications %}<tr><td class="small">{{ v.at[:16]|replace('T', ' ') }}</td><td>{{ v.by_user }}</td><td>{{ 'verifier' if v.kind == 'verifier' else 'person' }}</td>
+      <td>{{ v.result|replace('_', ' ') }}</td><td class="small">{{ v.detail }}</td></tr>{% endfor %}</table></div>
+  {% else %}<p class="muted">Not verified.</p>{% endif %}
+  {% if f.verifier %}
+  <form method="post" action="{{ url_for('scan_verify', jid=j['id'], fid=f['id']) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <p class="small">A deterministic verifier exists for this rule ({{ f.verifier }}): one GET to the lab URL, then code checks the response.</p>
+    <button type="submit" name="action" value="verifier">Run verifier</button></form>
+  {% else %}<p class="small muted">No deterministic verifier exists for this rule; only a person can confirm it.</p>{% endif %}
+  <form method="post" action="{{ url_for('scan_verify', jid=j['id'], fid=f['id']) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <p class="small"><label>What I checked (required)<br><textarea name="note" rows="3" cols="70" minlength="10" maxlength="1000" required></textarea></label></p>
+    <button type="submit" name="action" value="genuine">I verified it: genuine</button>
+    <button type="submit" name="action" value="false_positive">I verified it: false positive</button>
+  </form>
+</div>
+
+{% if f.hints %}
+<h2>Duplicate and related-finding hints</h2>
+<ul class="small">{% for h in f.hints %}<li>{{ h }}</li>{% endfor %}</ul>
+<p class="small muted">Hints only. They do not merge findings or change a class.</p>
+{% endif %}
+{% endblock %}

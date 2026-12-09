@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block title %}{{ d.f.name }}{% endblock %}
+{% block main %}
+{% set f = d.f %}
+<div class="pagehead"><div><h1>{{ f.name }}</h1><p class="mono small">{{ f.method }} {{ f.url }}</p></div>
+  <a class="small" href="{{ url_for('findings') }}">All findings</a></div>
+<div class="grid g2">
+  <div class="panel">
+    <h3>Scanner finding</h3>
+    <dl class="kv small">
+      <dt>ID</dt><dd class="mono">{{ f.id }}</dd>
+      <dt>Source</dt><dd>{{ f.source.value }}</dd>
+      <dt>Parameter</dt><dd>{{ f.parameter or '—' }}</dd>
+      <dt>CWE</dt><dd>{{ f.cwe or '—' }}</dd>
+      <dt>Scanner risk / confidence</dt><dd>{{ f.scanner_risk or '—' }} / {{ f.scanner_confidence or '—' }}</dd>
+      <dt>Merged duplicates</dt><dd>{{ f.merged_ids|length }}</dd>
+    </dl>
+    {% if f.description %}<p class="small gap">{{ f.description|truncate(600) }}</p>{% endif %}
+  </div>
+  <div class="panel">
+    <h3>Ground truth (frozen)</h3>
+    {% if d.label %}
+    <p><span class="tag t-{{ d.label.label }}">{{ d.label.label|replace('_', ' ') }}</span> <span class="small muted">{{ d.label.wstg_test or '' }}</span></p>
+    <p class="small">{{ d.label.notes or '' }}</p>
+    {% else %}<p class="muted">Not labelled.</p>{% endif %}
+    {% if d.verifications %}
+    <h3>Burp verification</h3>
+    <ul class="small">{% for v in d.verifications %}<li>{{ v.method }} {{ v.url }} → {{ v.status }}{% if v.note %}: {{ v.note }}{% endif %}</li>{% endfor %}</ul>
+    {% endif %}
+  </div>
+</div>
+
+<h2>Evidence given to the model in condition C</h2>
+{% for e in f.evidence %}
+<h3><span class="mono">{{ e.id }}</span> · {{ e.kind|replace('_', ' ') }}</h3>
+<pre>{{ e.text }}</pre>
+{% else %}<p class="muted">No evidence fields.</p>{% endfor %}
+
+<h2>Condition D · retrieval-assisted analysis</h2>
+{% if g.user['role'] == 'admin' %}
+<div class="panel">
+  <p class="small">Run the configured local model (<code>{{ rag_model }}</code>) on this finding with indexed background knowledge. This does not change the frozen labels or B/C results.</p>
+  <form method="post" action="{{ url_for('finding_rag', fid=f.id) }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <button type="submit">Analyse with local model</button>
+  </form>
+</div>
+{% else %}<p class="small muted">An administrator can run Condition D with the configured local model.</p>{% endif %}
+{% if rag_result %}
+<div class="panel">
+  <h3>Latest Condition D result · <span class="tag t-admin">{{ rag_result.classification }}</span></h3>
+  <p class="small muted">Model {{ rag_result.model }} · {{ '%.1f'|format(rag_result.latency_s or 0) }} s</p>
+  {% if rag_result.output and rag_result.output.condition_present is defined %}{% set o = rag_result.output %}
+  <p class="small"><span class="tag">AI, not verified</span> prompt v2.0</p>
+  <p>{{ o.explanation }}</p>
+  <dl class="kv small">
+    <dt>Model verdict</dt><dd>{{ o.verdict|replace('_', ' ') }}</dd>
+    <dt>Condition present</dt><dd>{{ o.condition_present.answer }}{% if o.condition_present.evidence_ids %} ({{ o.condition_present.evidence_ids|join(', ') }}){% endif %}</dd>
+    <dt>Resource sensitivity</dt><dd>{{ o.resource_sensitivity }}</dd>
+    <dt>Exploitability evidence</dt><dd>{% for q in o.exploitability_evidence %}<span class="mono">{{ q.evidence_id }}</span>: {{ q.text }}{% if not loop.last %}<br>{% endif %}{% else %}none{% endfor %}</dd>
+    <dt>Missing evidence</dt><dd>{{ o.missing_evidence|join('; ') or 'none listed' }}</dd>
+    <dt>Safe manual check</dt><dd>{{ o.validation_step }}</dd>
+    <dt>Suggested remediation</dt><dd>{{ o.remediation }}</dd>
+    <dt>Retrieved background</dt><dd>{% for item in rag_result.retrieved %}K{{ loop.index }} {{ item.title }}{% if item.tag %} <span class="muted">({{ item.tag }})</span>{% endif %}{% if not loop.last %}; {% endif %}{% else %}No matching knowledge record{% endfor %}</dd>
+  </dl>
+  {% for q in o.condition_present.quotes %}<pre><b>{{ q.evidence_id }}</b>: {{ q.text }}</pre>{% endfor %}
+  {% elif rag_result.output %}
+  <p>{{ rag_result.output.explanation }}</p>
+  <dl class="kv small">
+    <dt>Model verdict / confidence</dt><dd>{{ rag_result.output.verdict }} / {{ '%.2f'|format(rag_result.output.confidence) }}</dd>
+    <dt>Cited scanner evidence</dt><dd class="mono">{{ rag_result.output.cited_evidence|join(', ') or 'none' }}</dd>
+    <dt>Safe manual check</dt><dd>{{ rag_result.output.validation_step }}</dd>
+    <dt>Suggested remediation</dt><dd>{{ rag_result.output.remediation }}</dd>
+    <dt>Retrieved background</dt><dd>{% for item in rag_result.retrieved %}K{{ loop.index }} {{ item.title }}{% if item.tag %} <span class="muted">({{ item.tag }})</span>{% endif %}{% if not loop.last %}; {% endif %}{% else %}No matching knowledge record{% endfor %}</dd>
+  </dl>
+  {% else %}<p class="muted">The model response was invalid; manual verification is required.</p>{% endif %}
+  <p class="small muted">Knowledge withheld (contamination guard): {% if rag_result.excluded_tags %}{{ rag_result.excluded_tags|replace('+', ', ') }}{% else %}not recorded (analysis stored before the guard was logged){% endif %}</p>
+  {% if rag_result.flags %}<p class="small muted">Review flags: {{ rag_result.flags|join('; ') }}</p>{% endif %}
+  <p class="small muted">Knowledge is background, not proof. Only a human verification can mark a finding Confirmed.</p>
+</div>
+{% endif %}
+
+<h2>Model answers</h2>
+<div class="tablewrap">
+<table>
+  <tr><th>Cond.</th><th>Repeat</th><th>Verdict</th><th class="num">Confidence</th><th class="num">Seconds</th><th>Checker</th></tr>
+  {% for o in d.outputs %}
+  <tr>
+    <td>{{ o.condition }}</td><td>{{ o.repeat }} <span class="muted small">seed {{ o.seed }}</span></td>
+    <td>{% if o.valid %}<span class="tag t-{{ o.verdict }}">{{ o.verdict|replace('_', ' ') }}</span>{% else %}<span class="tag t-bad">invalid</span>{% endif %}</td>
+    <td class="num">{{ '%.2f'|format(o.parsed.confidence) if o.parsed else '—' }}</td>
+    <td class="num">{{ '%.1f'|format(o.latency) if o.latency is not none else '—' }}</td>
+    <td>{% if o.checker %}{% if o.checker.failures %}<span class="tag t-bad">{{ o.checker.failures }} problem(s)</span>{% else %}<span class="tag t-ok">passed</span>{% endif %}{% else %}—{% endif %}</td>
+  </tr>
+  {% endfor %}
+</table>
+</div>
+{% for o in d.outputs if o.parsed and o.repeat == 1 %}
+<div class="panel">
+  <h3>Condition {{ o.condition }}, repeat 1 · <span class="tag t-{{ o.verdict }}">{{ o.verdict|replace('_', ' ') }}</span></h3>
+  <p>{{ o.parsed.explanation }}</p>
+  {% if o.parsed.quotations %}<h3>Quotations</h3>
+    {% for qt in o.parsed.quotations %}<pre><b>{{ qt.evidence_id }}</b>: {{ qt.text }}</pre>{% endfor %}{% endif %}
+  <dl class="kv small">
+    <dt>Manual check</dt><dd>{{ o.parsed.validation_step }}</dd>
+    <dt>Remediation</dt><dd>{{ o.parsed.remediation }}</dd>
+    <dt>Cited evidence</dt><dd class="mono">{{ o.parsed.cited_evidence|join(', ') or 'none' }}</dd>
+  </dl>
+</div>
+{% endfor %}
+{% if related %}
+<h2>Related findings</h2>
+<div class="tablewrap"><table>
+  <tr><th>Finding</th><th>Why related</th><th class="num">Score</th></tr>
+  {% for o, score, why in related %}<tr><td><a href="{{ url_for('finding', fid=o.id) }}">{{ o.name }}</a><br><span class="small muted mono">{{ o.method }} {{ o.url|truncate(70, True) }}</span></td>
+    <td class="small">{{ why }}</td><td class="num">{{ '%.2f'|format(score) }}</td></tr>{% endfor %}
+</table></div>
+<p class="small muted">Same category plus a shared endpoint, CWE or parameter. This helps you find findings with one cause; it is not proof that they are the same issue.</p>
+{% endif %}
+{% endblock %}

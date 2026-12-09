@@ -1,0 +1,3 @@
+-- knowledge migration 1: base schema.
+-- The tables in kb.py SCHEMA.
+-- No statements: a fresh database already has this schema.

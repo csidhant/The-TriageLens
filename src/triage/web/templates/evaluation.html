@@ -1,0 +1,202 @@
+{% extends "base.html" %}
+{% block title %}Detection accuracy{% endblock %}
+{% block head %}{% if running %}<meta http-equiv="refresh" content="20">{% endif %}{% endblock %}
+{% set OC = {'TP': 'var(--ok)', 'FN': 'var(--bad)', 'TN': 'var(--lv-fp)', 'FP': 'var(--sev-medium)'} %}
+{% block main %}
+<div class="pagehead"><div><h1>Detection accuracy</h1>
+  <p>Did the scanner find the real vulnerabilities, and leave the safe pages alone? Scored against the OWASP Benchmark's own answer key.</p></div>
+  {% if view %}<div class="small muted nowrap"><a href="#items">All 200 items</a> · <a href="#details">Run details</a> · <a href="#runs">Run history</a></div>{% endif %}</div>
+
+{% if running %}
+<div class="panel"><h3>Run {{ running['id'] }} in progress</h3>
+  <p class="small">{{ running['spec'] }} · started {{ running['started_at'][:16]|replace('T', ' ') }} UTC by {{ running['started_by'] }} · {{ running['phase'] or 'starting' }} · {{ running['progress'] }}%</p>
+  <svg viewBox="0 0 420 16" role="img" aria-label="Progress {{ running['progress'] }} percent" width="100%" height="16">
+    <rect x="0" y="2" width="420" height="12" rx="3" fill="var(--track)"/>
+    <rect x="0" y="2" width="{{ running['progress'] * 4.2 }}" height="12" rx="3" fill="var(--accent)"/>
+  </svg>
+  <p class="small muted">This page refreshes every 20 seconds.</p>
+</div>
+{% endif %}
+
+{% if view %}
+{% set cfg = view.cfg %}{% set m = view.main.m %}
+<div class="runhero">
+  <div><div class="k">Run</div><div class="v">#{{ group['id'] }}</div><div class="s">{{ group['spec'] }}</div></div>
+  <div><div class="k">When</div><div class="v small-v">{{ group['started_at'][:10] }}</div><div class="s">{{ group['started_at'][11:16] }}–{{ group['finished_at'][11:16] }} UTC · {{ view.duration }}</div></div>
+  <div><div class="k">Test cases</div><div class="v">{{ view.items_total }}</div><div class="s">{{ view.items_vulnerable }} vulnerable · {{ view.items_safe }} safe · 5 categories</div></div>
+  <div><div class="k">Scanner</div><div class="v small-v">ZAP {{ group['zap_version'] }}</div><div class="s">default policy, all rules</div></div>
+  <div><div class="k">AI</div><div class="v small-v">{{ group['model'] }}</div><div class="s">prompt {{ group['prompt_version'] }} · {{ view.ai_analysed }} locations analysed</div></div>
+</div>
+
+<h2>Headline: {{ view.main.label }}</h2>
+{% if view.identical %}<p class="small muted">ZAP alone, the framework without AI and the framework with AI gave exactly the same outcome on every item, so one set of numbers describes all three.</p>{% endif %}
+<div class="grid g5">
+  {% for key, label, good, help in [('recall', 'Recall', true, 'real bugs found'), ('precision', 'Precision', true, 'reports that were real'), ('fpr', 'False-positive rate', false, 'safe pages flagged'), ('accuracy', 'Accuracy', true, 'items judged right'), ('f1', 'F1', true, 'balance of recall and precision')] %}
+  {% set v = m['values'][key] %}
+  <div class="stat kpi {{ 'kpi-good' if good else 'kpi-low' }}"><div class="k">{{ label }}</div><div class="v">{{ fmt(m, key) }}</div>
+    <svg viewBox="0 0 100 6" class="meter" preserveAspectRatio="none" aria-hidden="true"><rect width="100" height="6" rx="3" fill="var(--track)"/><rect width="{{ (v or 0) * 100 }}" height="6" rx="3" fill="{{ 'var(--accent)' if good else 'var(--sev-medium)' }}"/>{% set ci = m['ci'].get(key) %}{% if ci %}<rect x="{{ ci[0] * 100 }}" y="2.25" width="{{ [(ci[1] - ci[0]) * 100, 0.6]|max }}" height="1.5" class="ci-band"/>{% endif %}</svg>
+    <div class="s">{{ help }}</div>{% if ci %}<div class="s ci">95% CI {{ '%.1f'|format(ci[0] * 100) }}–{{ '%.1f'|format(ci[1] * 100) }}%</div>{% endif %}</div>
+  {% endfor %}
+</div>
+
+<div class="grid g2">
+  <div class="panel">
+    <h3>What happened to the {{ view.items_total }} test cases</h3>
+    {% set tot = m.tp + m.fn + m.tn + m.fp %}
+    <div class="cmatrix">
+      <div></div><div class="ch">Reported</div><div class="ch">Not reported</div>
+      <div class="rh">Vulnerable<br><span class="muted small">{{ m.tp + m.fn }}</span></div>
+      <div class="cell c-tp"><b>{{ m.tp }}</b><span>found (TP)</span></div>
+      <div class="cell c-fn"><b>{{ m.fn }}</b><span>missed (FN)</span></div>
+      <div class="rh">Safe<br><span class="muted small">{{ view.items_safe }}</span></div>
+      <div class="cell c-fp"><b>{{ m.fp }}</b><span>false alarm (FP)</span></div>
+      <div class="cell c-tn"><b>{{ m.tn }}</b><span>left alone (TN)</span></div>
+    </div>
+    <p class="small muted gap">{% if view.main.summary.unmatched_fp == m.fp %}All {{ m.fp }}{% else %}{{ view.main.summary.unmatched_fp }} of the {{ m.fp }}{% endif %} false alarms are alerts that matched no test case: ZAP flagged SQL injection or XSS on path-traversal pages. They count as false alarms under the registered rules, so FP + TN = {{ m.tn + m.fp }}, not {{ view.items_safe }}.</p>
+  </div>
+  <div class="panel">
+    <h3>By category: found vs missed</h3>
+    {% set pc = view.per_cat[view.main.system] %}
+    <svg viewBox="0 0 470 {{ 30 + view.cats|length * 46 }}" role="img" aria-label="Per-category outcomes">
+      <text x="150" y="12" font-size="10" class="muted-t">vulnerable (20 each)</text><text x="322" y="12" font-size="10" class="muted-t">safe (20 each)</text>
+      {% for c in view.cats %}{% set x = pc.get(c) %}{% if x %}{% set y = 22 + loop.index0 * 46 %}
+      <text x="0" y="{{ y + 13 }}" font-size="12" font-weight="600">{{ {'cmdi': 'Command injection', 'xss': 'Cross-site scripting', 'sqli': 'SQL injection', 'pathtraver': 'Path traversal', 'securecookie': 'Insecure cookie'}.get(c, c) }}</text>
+      <text x="0" y="{{ y + 28 }}" font-size="10" class="muted-t">recall {{ fmt(x, 'recall') }}</text>
+      {% set vt = (x.tp + x.fn) or 1 %}{% set st = (x.tn + x.fp) or 1 %}
+      <rect x="150" y="{{ y + 2 }}" width="{{ x.tp / vt * 160 }}" height="20" fill="var(--ok)"><title>found {{ x.tp }}</title></rect>
+      <rect x="{{ 150 + x.tp / vt * 160 }}" y="{{ y + 2 }}" width="{{ x.fn / vt * 160 }}" height="20" fill="var(--bad)"><title>missed {{ x.fn }}</title></rect>
+      {% if x.tp %}<text x="155" y="{{ y + 16 }}" font-size="11" class="on-bar">{{ x.tp }}</text>{% endif %}
+      {% if x.fn %}<text x="305" y="{{ y + 16 }}" font-size="11" class="on-bar" text-anchor="end">{{ x.fn }}</text>{% endif %}
+      <rect x="322" y="{{ y + 2 }}" width="{{ x.tn / st * 140 }}" height="20" fill="var(--lv-fp)"><title>left alone {{ x.tn }}</title></rect>
+      <rect x="{{ 322 + x.tn / st * 140 }}" y="{{ y + 2 }}" width="{{ x.fp / st * 140 }}" height="20" fill="var(--sev-medium)"><title>false alarms {{ x.fp }}</title></rect>
+      {% if x.tn %}<text x="327" y="{{ y + 16 }}" font-size="11" class="on-bar">{{ x.tn }}</text>{% endif %}
+      {% if x.fp %}<text x="458" y="{{ y + 16 }}" font-size="11" class="on-bar" text-anchor="end">{{ x.fp }}</text>{% endif %}
+      {% endif %}{% endfor %}
+    </svg>
+    <div class="legend"><span><i class="sw-tp"></i>found</span><span><i class="sw-fn"></i>missed</span><span><i class="sw-tn"></i>left alone</span><span><i class="sw-fp"></i>false alarm</span></div>
+  </div>
+</div>
+
+<div class="grid g2">
+  <div class="panel">
+    <h3>Did the AI change anything?</h3>
+    {% set lv = view.ai_levels %}{% set lt = (lv.values()|sum) or 1 %}
+    <svg viewBox="0 0 440 30" role="img" aria-label="AI classes of the analysed locations">
+      {% set ns = namespace(x=0) %}
+      {% for name, colour in [('Likely', 'var(--lv-likely)'), ('Potential', 'var(--lv-potential)'), ('Needs Manual Verification', 'var(--lv-nmv)'), ('False Positive', 'var(--lv-fp)')] %}{% set n = lv.get(name, 0) %}
+      {% if n %}<rect x="{{ ns.x }}" y="4" width="{{ n / lt * 440 }}" height="22" fill="{{ colour }}"><title>{{ name }}: {{ n }}</title></rect>
+      <text x="{{ ns.x + 6 }}" y="19" font-size="12" class="on-bar">{{ n }}</text>{% set ns.x = ns.x + n / lt * 440 %}{% endif %}{% endfor %}
+    </svg>
+    <div class="lv-legend">{% for name in ('Likely', 'Potential', 'Needs Manual Verification', 'False Positive') %}<span><i class="lv-{{ name|replace(' ', '-') }}"></i>{{ name }} {{ lv.get(name, 0) }}</span>{% endfor %}</div>
+    <p class="small gap">The AI analysed {{ view.ai_analysed }} reported locations and called <b>none</b> of them a false positive, so it removed <b>{{ view.ai_removed }}</b> findings.</p>
+    {% if view.h6 %}<p class="small"><b>H6: framework with AI compared with ZAP alone.</b> Paired on {{ view.h6['items'] }} items: {{ view.h6['b_x_only'] }} only ZAP got right, {{ view.h6['c_y_only'] }} only the framework with AI got right; exact McNemar p = {{ '%.4f'|format(view.h6['p_value']) }}.</p>{% endif %}
+  </div>
+  <div class="panel">
+    <h3>All systems, all metrics</h3>
+    <div class="bars">
+    <svg viewBox="0 0 440 {{ 10 + names|length * (view.shown|length * 11 + 12) }}" role="img" aria-label="Detection metrics by system">
+      {% set colours = ['var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)'] %}
+      {% for n in names %}{% set y0 = 4 + loop.index0 * (view.shown|length * 11 + 12) %}
+      <text x="0" y="{{ y0 + 14 }}" font-size="11">{{ {'accuracy': 'Accuracy', 'precision': 'Precision', 'recall': 'Recall', 'f1': 'F1', 'fpr': 'FPR', 'fnr': 'FNR'}[n] }}</text>
+      {% for r in view.shown %}{% set v = r.m['values'][n] %}{% set yy = y0 + loop.index0 * 11 %}
+      <rect x="80" y="{{ yy }}" width="{{ (v or 0) * 300 }}" height="9" rx="2" fill="{{ colours[loop.index0 % 4] }}"><title>{{ r.label }} {{ fmt(r.m, n) }}</title></rect>
+      {% endfor %}<text x="{{ 86 + (view.shown[0].m['values'][n] or 0) * 300 }}" y="{{ y0 + 14 }}" font-size="10">{{ fmt(view.shown[0].m, n) }}</text>{% endfor %}
+    </svg></div>
+    <div class="legend">{% for r in view.shown %}<span><i class="sw-c{{ loop.index }}"></i>{{ r.label }}</span>{% endfor %}</div>
+  </div>
+</div>
+
+<details class="panel more"><summary><b>Numbers table</b> (every system, every metric, by category)</summary>
+<div class="tablewrap gap"><table>
+  <tr><th>System</th><th class="num">TP</th><th class="num">FP</th><th class="num">TN</th><th class="num">FN</th>
+      <th class="num">Accuracy</th><th class="num">Precision</th><th class="num">Recall</th><th class="num">F1</th><th class="num">FPR</th><th class="num">FNR</th></tr>
+  {% for r in view.rows %}
+  {% if r.m %}<tr><td>{{ r.label }}</td><td class="num">{{ r.m.tp }}</td><td class="num">{{ r.m.fp }}</td><td class="num">{{ r.m.tn }}</td><td class="num">{{ r.m.fn }}</td>
+    {% for n in names %}<td class="num">{{ fmt(r.m, n) }}</td>{% endfor %}</tr>
+  {% else %}<tr><td>{{ r.label }}</td><td colspan="10" class="muted">Not run: {{ r.why }}</td></tr>{% endif %}
+  {% endfor %}
+</table></div>
+<div class="tablewrap"><table>
+  <tr><th>Category</th><th>System</th><th class="num">TP</th><th class="num">FP</th><th class="num">TN</th><th class="num">FN</th>
+      <th class="num">Precision</th><th class="num">Recall</th><th class="num">FPR</th></tr>
+  {% for c in view.cats %}{% for r in view.rows if r.m %}{% set x = view.per_cat[r.system].get(c) %}
+  {% if x %}<tr><td>{{ c if loop.first else '' }}</td><td>{{ r.label }}</td><td class="num">{{ x.tp }}</td><td class="num">{{ x.fp }}</td><td class="num">{{ x.tn }}</td><td class="num">{{ x.fn }}</td>
+    <td class="num">{{ fmt(x, 'precision') }}</td><td class="num">{{ fmt(x, 'recall') }}</td><td class="num">{{ fmt(x, 'fpr') }}</td></tr>{% endif %}
+  {% endfor %}{% endfor %}
+</table></div>
+{% set na = [] %}{% for r in view.rows if r.m %}{% for n, why in r.m.reasons.items() %}{% if na.append(r.label ~ ' ' ~ n ~ ': ' ~ why) %}{% endif %}{% endfor %}{% endfor %}
+{% if na %}<p class="small muted">n/a: {{ na|join('; ') }}.</p>{% endif %}
+<p class="small muted">Counts per category are small (20 vulnerable and 20 safe), so they are shown without significance tests.</p>
+</details>
+
+<details class="panel more" id="items"><summary><b>All {{ view.items_total }} test cases</b> with what each system did</summary>
+{% for c in view.cats %}
+<h3>{{ c }}</h3>
+<div class="tablewrap"><table>
+  <tr><th>Test case</th><th>Truth</th>{% for r in view.shown %}<th>{{ r.label }}</th>{% endfor %}</tr>
+  {% for it in view.item_table if it.category == c %}
+  <tr><td class="mono small">{{ it.key }}</td><td>{{ 'vulnerable' if it.vulnerable else 'safe' }}</td>
+    {% for r in view.shown %}{% set o = it.outcomes[r.system] %}<td><span class="oc oc-{{ o }}">{{ o }}</span></td>{% endfor %}</tr>
+  {% endfor %}
+</table></div>
+{% endfor %}
+</details>
+
+<details class="panel more" id="details" open><summary><b>Run details</b> (what exactly was run)</summary>
+<dl class="kv gap">
+  <dt>Ground truth</dt><dd>{{ view.set['name'] }} · {{ view.set['item_count'] }} items · sha256 <code class="wrap">{{ group['gt_sha256'] }}</code> · frozen {{ view.set['frozen_at'][:16]|replace('T', ' ') }}</dd>
+  <dt>Source of the answers</dt><dd>{{ view.set['source'] }}</dd>
+  <dt>How items were chosen</dt><dd>{{ view.set['selection'] }}</dd>
+  <dt>Target</dt><dd>{{ view.set['target'] }}</dd>
+  <dt>Rules registered first</dt><dd>{{ group['spec'] }} · matching rules sha256 <code>{{ cfg['rules_sha256'][:16] }}…</code> · <code>docs/preregistration_detection.md</code></dd>
+  <dt>Scanner</dt><dd>ZAP {{ group['zap_version'] }} · {{ cfg['zap']['policy'] }}</dd>
+  <dt>How ZAP saw the pages</dt><dd>{{ cfg['zap']['seeding'] }}</dd>
+  <dt>AI</dt><dd>{{ group['model'] }} · prompt {{ group['prompt_version'] }} · temperature {{ cfg['ai']['temperature'] }} · knowledge snapshot <code>{{ group['kb_revision'][:16] }}…</code> (lab-specific knowledge excluded)</dd>
+  <dt>AI filter</dt><dd>{{ cfg['ai']['filter'] }}</dd>
+  <dt>Ran</dt><dd>{{ group['started_at'][:16]|replace('T', ' ') }} to {{ group['finished_at'][:16]|replace('T', ' ') }} UTC ({{ view.duration }}) · started by {{ group['started_by'] }}</dd>
+  <dt>Alerts outside the 5 categories</dt><dd>{% for r in view.shown %}{{ r.label }}: {{ r.summary.unscored.values()|sum }}{{ '; ' if not loop.last }}{% endfor %} (headers, cookies, errors and similar: listed, not scored)</dd>
+  <dt>Not run</dt><dd>{% for r in view.rows if not r.m %}{{ r.label }}: {{ r.why }}{% endfor %}</dd>
+</dl>
+</details>
+{% elif not running %}
+<div class="panel"><p>No finished detection run is stored yet.</p></div>
+{% endif %}
+
+<h2 id="runs">Run history</h2>
+<div class="tablewrap"><table>
+  <tr><th>#</th><th>State</th><th>Started (UTC)</th><th>Finished</th><th>By</th><th></th></tr>
+  {% for x in groups %}<tr><td>{{ x['id'] }}</td>
+    <td><span class="st st-{{ {'done': 'ok', 'failed': 'fail'}.get(x['state'], 'warn') }}">{{ x['state']|upper }}</span>
+      {% if x['error'] %}<div class="small muted">{{ x['error']|truncate(120) }}{% if 'sendRequest' in x['error'] or 'Connection refused' in x['error'] %} — the Benchmark was probably not running (<code>make bench-up</code>).{% endif %}</div>{% endif %}</td>
+    <td>{{ x['started_at'][:16]|replace('T', ' ') }}</td><td>{% if x['finished_at'] and x['state'] == 'done' %}{{ x['finished_at'][11:16] }}{% else %}—{% endif %}</td><td>{{ x['started_by'] }}</td>
+    <td>{% if x['state'] == 'done' %}<a href="{{ url_for('evaluation_page', group=x['id']) }}">show</a>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="6" class="muted">No runs yet.</td></tr>{% endfor %}
+</table></div>
+{% if log %}
+<details class="panel more"><summary><b>Run log</b> (latest lines)</summary><pre>{% for l in log|reverse %}{{ l['at'][:19]|replace('T', ' ') }}  {{ l['message'] }}
+{% endfor %}</pre></details>
+{% endif %}
+
+<details class="panel more"><summary><b>How to read this page</b></summary>
+<ul class="small">
+  <li><b>Detection is not triage.</b> Here the question is whether a system found real vulnerabilities. How well the AI judges findings that were already reported is on <a href="{{ url_for('accuracy_page') }}">Triage accuracy</a>.</li>
+  <li>The answer key was written by the OWASP Benchmark's authors, not by this project, and the matching rules were registered before the run.</li>
+  <li>Every number is computed when the page opens, from the stored outcome of each item. A metric whose denominator is 0 shows "n/a" with the reason, never 0% or 100%.</li>
+  <li>The 95% CI under each number is a Wilson score interval: the range the true rate would plausibly fall in if the same 200-item draw were repeated. With 100 vulnerable items, recall is only known to about ±10 points.</li>
+  <li>A false alarm (FP) is a safe item that a finding matched, or a finding in a scored category that matched no item (counted once per category, page and parameter).</li>
+</ul>
+</details>
+
+{% if g.user['role'] == 'admin' %}
+<h2>Start a pre-registered run</h2>
+<p class="small muted">Needs the Benchmark (<code>make bench-up</code>, wait a minute), ZAP and the model. Takes about an hour. It refuses to start if one is missing or if the frozen answer key does not match its registration.</p>
+{% for sid, s in specs.items() %}
+<form method="post" action="{{ url_for('evaluation_run') }}" class="inline">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <input type="hidden" name="spec" value="{{ sid }}">
+  <button type="submit" {{ 'disabled' if running or frozen_ok[sid] }}>Run {{ sid }}</button>
+  {% if frozen_ok[sid] %}<span class="small muted">{{ frozen_ok[sid] }}</span>{% endif %}
+</form>
+{% endfor %}
+{% endif %}
+{% endblock %}

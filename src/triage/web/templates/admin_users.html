@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Users{% endblock %}
+{% block main %}
+<div class="pagehead"><div><h1>Users</h1><p>Create accounts and manage sign-in security. Every action is written to the audit log.</p></div></div>
+{% if new %}
+<div class="notice">
+  Temporary password for <b>{{ new.username }}</b>. Give it to them in person; it is shown only once.
+  They must change it and set up MFA at first sign-in.
+  <div class="secretbox">{{ new.password }}</div>
+</div>
+{% endif %}
+<div class="panel">
+  <h3>New user</h3>
+  <form method="post" action="{{ url_for('admin_users') }}" class="row" autocomplete="off">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <div><label for="nu">Username</label><input id="nu" type="text" name="username" required maxlength="40" autocapitalize="none" spellcheck="false"></div>
+    <div><label for="nr">Role</label><select id="nr" name="role"><option value="user">User (own scans and uploads)</option><option value="admin">Administrator</option></select></div>
+    <div><button type="submit">Create user</button></div>
+  </form>
+</div>
+<div class="tablewrap">
+<table>
+  <tr><th>User</th><th>Role</th><th>MFA</th><th>Status</th><th>Last sign-in</th><th>Created</th><th>Actions</th></tr>
+  {% for u in users %}
+  <tr>
+    <td><b>{{ u.username }}</b>{% if u.id == g.user['id'] %} <span class="small muted">(you)</span>{% endif %}</td>
+    <td>{% if u.role == 'admin' %}<span class="tag t-admin">admin</span>{% else %}user{% endif %}</td>
+    <td>{% if u.totp_confirmed %}<span class="tag t-ok">enabled</span>{% else %}<span class="tag t-">pending</span>{% endif %}</td>
+    <td>{% if not u.active %}<span class="tag t-bad">disabled</span>{% elif u.locked_until > now %}<span class="tag t-bad">locked</span>{% elif u.must_change_password %}<span class="tag t-">must change password</span>{% else %}active{% endif %}</td>
+    <td class="small">{{ (u.last_login or '—')[:16]|replace('T', ' ') }}</td>
+    <td class="small">{{ u.created_at[:10] }} by {{ u.created_by or 'CLI' }}</td>
+    <td class="nowrap">
+      <a href="{{ url_for('admin_user_edit', uid=u.id) }}">Edit</a>
+      {% for act, text, cls in (('reset_password', 'Reset password', 'plain'), ('reset_mfa', 'Reset MFA', 'plain')) %}
+      <form method="post" action="{{ url_for('admin_user_action', uid=u.id) }}" class="inline">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="action" value="{{ act }}">
+        <button class="{{ cls }}" type="submit">{{ text }}</button></form>
+      {% endfor %}
+      {% if u.id != g.user['id'] %}
+      <form method="post" action="{{ url_for('admin_user_action', uid=u.id) }}" class="inline">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="action" value="{{ 'enable' if not u.active else 'disable' }}">
+        <button class="{{ 'plain' if not u.active else 'danger' }}" type="submit">{{ 'Enable' if not u.active else 'Disable' }}</button></form>
+      {% endif %}
+    </td>
+  </tr>
+  {% endfor %}
+</table>
+</div>
+{% endblock %}

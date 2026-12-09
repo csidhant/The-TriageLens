@@ -1,0 +1,72 @@
+# ---- Python and tooling ------------------------------------------------------------------------
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+.~lock.*#
+
+# ---- Secrets and local settings (never commit) -----------------------------------------------
+# Secrets live in ~/.config/triagelens/secrets.env, outside this folder. These patterns are a safety net.
+kali.env
+*.env
+!kali.env.example
+secrets.env
+*.key
+*.pem
+*.p12
+*.pfx
+web_secret.key
+
+# ---- Dashboard runtime data: accounts, live scans, uploads, logs (personal, never commit) ------
+data/web_users.db
+data/scans.db
+data/scans/
+data/uploads.db
+data/uploads/
+data/logs/
+data/*.db-journal
+data/*.db-wal
+data/*.db-shm
+data/*.bak*
+*.bak
+
+# ---- Documents that are not part of the code ---------------------------------------------------
+# The UWE report, proposal, supervisor documents and the build plan stay private until assessed.
+*.docx
+*.doc
+*.pdf
+*.odt
+
+# ---- AI coding-assistant files (kept on this machine, never published) ------------------------
+# The AI-use declaration, docs/AI_USE_LOG.md, IS published: it is not matched by anything here.
+CLAUDE.md
+CLAUDE.local.md
+AGENTS.md
+GEMINI.md
+REVIEW_BRIEFING.md
+.claude/
+.cursor/
+.cursorrules
+.windsurfrules
+.aider*
+.codex/
+.continue/
+.github/copilot-instructions.md
+.mcp.json
+
+# ---- Local-only files ------------------------------------------------------------------------
+TODO_FOR_YOU.md
+*.desktop

@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Targets{% endblock %}
+{% block main %}
+<div class="pagehead"><div><h1>Scan targets</h1>
+  <p>Ask for a target before scanning it. Lab addresses are approved at once; anything else waits for an administrator.</p></div></div>
+
+<div class="notice"><b>Approval never widens what may be scanned.</b> Only addresses on the lab allowlist can be approved: {% for a in allow %}<code>{{ a }}</code>{% if not loop.last %}, {% endif %}{% endfor %}. Every scan is still checked against the allowlist, must resolve to a loopback or private address, and has its address pinned. Requests and decisions are written to the audit log.</div>
+
+<div class="panel">
+  <h3>Request a target</h3>
+  <form method="post" action="{{ url_for('targets_new') }}" class="row" autocomplete="off">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <div><label for="o">Address</label><input id="o" type="text" name="origin" required maxlength="300" placeholder="http://127.0.0.1:3000/" spellcheck="false" autocapitalize="none"></div>
+    <div><label for="d">What is it</label><input id="d" type="text" name="description" maxlength="200" placeholder="Juice Shop lab"></div>
+    <div><label><input type="checkbox" name="authorised" value="yes"> I own this target or am authorised to test it</label></div>
+    <div><button type="submit">Request</button></div>
+  </form>
+</div>
+
+{% if g.user['role'] == 'admin' %}
+<h2>Waiting for a decision</h2>
+<div class="tablewrap"><table>
+  <tr><th>#</th><th>Requested by</th><th>Address</th><th>Description</th><th>On allowlist</th><th>Requested</th><th>Decision</th></tr>
+  {% for t in queue %}<tr><td>{{ t['id'] }}</td><td>{{ t['owner'] }}</td><td><code>{{ t['origin'] }}</code></td><td>{{ t['description'] }}</td>
+    <td>{{ 'yes' if t['is_lab'] else 'no' }}</td><td class="small">{{ t['created_at'][:16]|replace('T', ' ') }}</td>
+    <td><form method="post" action="{{ url_for('targets_decide', tid=t['id']) }}" class="inline"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <button type="submit" name="action" value="approve" class="plain">Approve</button> <button type="submit" name="action" value="reject" class="plain">Reject</button></form></td></tr>
+  {% else %}<tr><td colspan="7" class="muted">Nothing waiting.</td></tr>{% endfor %}
+</table></div>
+{% endif %}
+
+<h2>{{ 'All targets' if g.user['role'] == 'admin' else 'Your targets' }}</h2>
+<div class="tablewrap"><table>
+  <tr><th>#</th><th>Owner</th><th>Address</th><th>Description</th><th>State</th><th>Decided by</th><th>When</th></tr>
+  {% for t in (every if g.user['role'] == 'admin' else mine) %}<tr><td>{{ t['id'] }}</td><td>{{ t['owner'] }}</td><td><code>{{ t['origin'] }}</code></td><td>{{ t['description'] }}</td>
+    <td>{{ t['status'] }}</td><td>{{ t['decided_by'] or '' }}</td><td class="small">{{ (t['decided_at'] or t['created_at'])[:16]|replace('T', ' ') }}</td></tr>
+  {% else %}<tr><td colspan="7" class="muted">No targets yet.</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

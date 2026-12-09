@@ -1,0 +1,20 @@
+{% extends "auth_base.html" %}
+{% block title %}Set up MFA{% endblock %}
+{% block card %}
+<h1>Set up multi-factor authentication</h1>
+<p class="muted small">Required for <b>{{ username }}</b> before first use.</p>
+<ol class="small steps">
+  <li>Open an authenticator app (Google Authenticator, Microsoft Authenticator, Aegis, 2FAS…).</li>
+  <li>Scan this code, or type the key below.</li>
+  <li>Enter the 6-digit code the app shows.</li>
+</ol>
+<div class="qr">{{ qr }}</div>
+<label>Setup key</label>
+<div class="secretbox">{{ secret }}</div>
+<form method="post" autocomplete="off">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <label for="c">Code from the app</label>
+  <input id="c" class="code" type="text" name="code" inputmode="numeric" pattern="[0-9 ]{6,7}" maxlength="7" required autocomplete="one-time-code">
+  <button type="submit">Confirm and continue</button>
+</form>
+{% endblock %}

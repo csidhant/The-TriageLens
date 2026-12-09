@@ -1,0 +1,240 @@
+# Scan category map (Module 3). Loaded and checked by triage/scancats.py.
+#
+# For each category:
+#   mode        automated: the listed checks can find it on their own
+#               partial: they find some cases; a person must check the rest
+#               assisted-manual: no automated check; the scan only points the tester at WSTG
+#   zap_active  ZAP active scan rule IDs (send attack requests; admin-only profiles)
+#   zap_passive ZAP passive rule IDs (look at traffic only)
+#   builtin     TriageLens built-in checks (GET and HEAD only, see engines/builtin_engine.py)
+#   cwe         CWE IDs (none that MITRE marks Discouraged/Prohibited for mapping)
+#   wstg        OWASP WSTG v4.2 test IDs
+#   top10       OWASP Top 10:2025 categories. Where OWASP maps one of the CWEs to a category,
+#               that category is listed (checked by tests against the Top 10 source files);
+#               extra entries are this project's judgement.
+#   remediation Short fix advice in this project's own words.
+#
+# Rule IDs were checked against ZAP 2.17.0 on 2026-12-08. IDs that a ZAP install lacks are
+# skipped and written to the scan log (40046 SSRF, 10063 Permissions Policy and 10094 Base64
+# disclosure need add-ons that the zap-stable image does not include).
+
+version: 1
+categories:
+  sqli:
+    title: SQL injection
+    mode: automated
+    zap_active: [40018, 40019, 40020, 40021, 40022, 40027]
+    cwe: [89]
+    wstg: [WSTG-INPV-05]
+    top10: ["A05:2025"]
+    remediation: Use parameterised queries or a safe query builder for every database call; never build SQL from request text.
+
+  command_injection:
+    title: OS command injection
+    mode: automated
+    zap_active: [90020, 90037]
+    cwe: [78]
+    wstg: [WSTG-INPV-12]
+    top10: ["A05:2025"]
+    remediation: Avoid shell calls; if a program must run, pass arguments as a list without a shell and allow only known values.
+
+  code_injection:
+    title: Server-side code and template injection
+    mode: automated
+    zap_active: [90019, 90035, 90036]
+    cwe: [94, 1336]
+    wstg: [WSTG-INPV-11, WSTG-INPV-18]
+    top10: ["A05:2025"]
+    remediation: Never evaluate request text as code or as a template; pass user data to templates only as values.
+
+  xxe:
+    title: XML external entities
+    mode: automated
+    zap_active: [90023]
+    cwe: [611]
+    wstg: [WSTG-INPV-07]
+    top10: ["A02:2025"]
+    remediation: Turn off DTD and external entity processing in every XML parser.
+
+  xpath_injection:
+    title: XPath injection
+    mode: automated
+    zap_active: [90021]
+    cwe: [643]
+    wstg: [WSTG-INPV-09]
+    top10: ["A05:2025"]
+    remediation: Use parameterised XPath or validate input against an allowlist before it reaches a query.
+
+  crlf_injection:
+    title: HTTP header (CRLF) injection
+    mode: automated
+    zap_active: [40003]
+    cwe: [113]
+    wstg: [WSTG-INPV-15]
+    top10: ["A05:2025"]
+    remediation: Do not copy request text into response headers; reject carriage return and line feed characters.
+
+  xss:
+    title: Cross-site scripting
+    mode: automated
+    zap_active: [40012, 40014, 40016, 40017, 40026]
+    zap_passive: [10031, 10043]
+    cwe: [79]
+    wstg: [WSTG-INPV-01, WSTG-INPV-02, WSTG-CLNT-01]
+    top10: ["A05:2025"]
+    remediation: Encode output for its context (HTML, attribute, JavaScript, URL), use a framework that escapes by default, and add a strict CSP.
+
+  path_traversal:
+    title: Path traversal and file inclusion
+    mode: automated
+    zap_active: [6, 7]
+    cwe: [22, 98]
+    wstg: [WSTG-ATHZ-01, WSTG-INPV-11]
+    top10: ["A01:2025", "A05:2025"]
+    remediation: Map requested names to an allowlist of files; never join request text onto a file path.
+
+  ssrf:
+    title: Server-side request forgery
+    mode: partial
+    zap_active: [40046, 90034]
+    cwe: [918]
+    wstg: [WSTG-INPV-19]
+    top10: ["A01:2025"]
+    remediation: Fetch only allowlisted destinations, block internal and metadata addresses after DNS resolution, and do not follow redirects blindly.
+
+  open_redirect:
+    title: Open redirect
+    mode: automated
+    zap_active: [20019]
+    zap_passive: [10028]
+    builtin: [open_redirect]
+    cwe: [601]
+    wstg: [WSTG-CLNT-04]
+    top10: ["A01:2025"]
+    remediation: Redirect only to relative paths or an allowlist of destinations.
+
+  security_headers:
+    title: Security headers
+    mode: automated
+    zap_passive: [10020, 10021, 10038, 10055, 10035, 10063]
+    builtin: [security_headers]
+    cwe: [1021]
+    wstg: [WSTG-CONF-07, WSTG-CLNT-09]
+    top10: ["A02:2025", "A06:2025"]
+    remediation: Send Content-Security-Policy, X-Content-Type-Options nosniff, frame-ancestors (or X-Frame-Options), Referrer-Policy and, over HTTPS, Strict-Transport-Security.
+
+  cookies:
+    title: Cookie attributes
+    mode: automated
+    zap_passive: [10010, 10011, 10054, 90033, 10029]
+    builtin: [cookie_flags]
+    cwe: [1004, 614, 1275]
+    wstg: [WSTG-SESS-02]
+    top10: ["A01:2025", "A02:2025"]
+    remediation: Set HttpOnly, Secure and SameSite on session cookies and scope Domain and Path narrowly.
+
+  session_management:
+    title: Session management
+    mode: assisted-manual
+    zap_passive: [3, 10112, 10111, 10113]
+    cwe: [384]
+    wstg: [WSTG-SESS-01, WSTG-SESS-03]
+    top10: ["A07:2025"]
+    remediation: Issue a new session identifier at login, keep it out of URLs, and expire it on logout and after idle time.
+
+  csrf:
+    title: Cross-site request forgery
+    mode: partial
+    zap_passive: [10202]
+    cwe: [352]
+    wstg: [WSTG-SESS-05]
+    top10: ["A01:2025"]
+    remediation: Require an anti-CSRF token or a SameSite=Strict/Lax session cookie for every state-changing request.
+
+  cors:
+    title: CORS policy
+    mode: automated
+    zap_passive: [10098]
+    builtin: [cors_reflection]
+    cwe: [942]
+    wstg: [WSTG-CLNT-07]
+    top10: ["A02:2025"]
+    remediation: Return Access-Control-Allow-Origin only for an allowlist of trusted origins and never reflect the request Origin with credentials.
+
+  tls:
+    title: Transport security (TLS)
+    mode: partial
+    zap_active: [10106, 10047]
+    zap_passive: [10040, 10041, 10042]
+    builtin: [tls]
+    cwe: [319, 326, 295]
+    wstg: [WSTG-CRYP-01, WSTG-CRYP-03]
+    top10: ["A04:2025", "A07:2025"]
+    remediation: Serve the site only over HTTPS with TLS 1.2 or later and a valid certificate, and redirect HTTP to HTTPS.
+
+  directory_listing:
+    title: Directory listing
+    mode: automated
+    zap_active: [0]
+    zap_passive: [10033]
+    builtin: [directory_listing]
+    cwe: [548]
+    wstg: [WSTG-CONF-04]
+    top10: ["A01:2025"]
+    remediation: Turn off directory indexes on the web server and keep only intended files under the web root.
+
+  error_handling:
+    title: Verbose error messages
+    mode: automated
+    zap_passive: [90022, 10023]
+    builtin: [verbose_errors]
+    cwe: [209]
+    wstg: [WSTG-ERRH-01, WSTG-ERRH-02]
+    top10: ["A10:2025"]
+    remediation: Show a generic error page to users and keep stack traces and database messages in server logs only.
+
+  version_disclosure:
+    title: Version banners
+    mode: automated
+    zap_passive: [10036, 10037, 10061, 10039, 10009]
+    builtin: [version_banners]
+    cwe: [497]
+    wstg: [WSTG-INFO-02, WSTG-INFO-08]
+    top10: ["A01:2025"]
+    remediation: Remove product versions from Server, X-Powered-By and similar headers and from page content.
+
+  information_disclosure:
+    title: Information disclosure
+    mode: automated
+    zap_active: [10045, 40028, 40029, 40032, 40034, 40035, 40042]
+    zap_passive: [10024, 10025, 10027, 10096, 10097, 10062, 2, 10056, 10052, 10094]
+    cwe: [538, 540, 615]
+    wstg: [WSTG-INFO-05, WSTG-CONF-04]
+    top10: ["A01:2025"]
+    remediation: Keep configuration, backup and hidden files out of the web root and strip comments and internal data from responses.
+
+  vulnerable_components:
+    title: Vulnerable or outdated components
+    mode: partial
+    zap_passive: [10003, 20020]
+    cwe: [1395, 1104]
+    wstg: [WSTG-INFO-08]
+    top10: ["A03:2025"]
+    remediation: Keep an inventory of components and versions, and update or replace those with known vulnerabilities.
+
+  access_control:
+    title: Access control
+    mode: assisted-manual
+    cwe: [639, 425]
+    wstg: [WSTG-ATHZ-02, WSTG-ATHZ-04]
+    top10: ["A01:2025"]
+    remediation: Check authorisation on the server for every object and function, not only in the user interface.
+
+  authentication:
+    title: Authentication
+    mode: assisted-manual
+    zap_passive: [10105]
+    cwe: [307]
+    wstg: [WSTG-ATHN-03, WSTG-ATHN-07]
+    top10: ["A07:2025"]
+    remediation: Limit login attempts, enforce strong passwords and multi-factor authentication, and send credentials only over HTTPS.

@@ -1,0 +1,34 @@
+# ZAP Automation Framework plan: spider + passive + active scan.
+# Run only against the lab (the zap container can reach nothing else).
+# Writes lab/reports/zap-full-plus.json (traditional-json-plus template).
+env:
+  contexts:
+    - name: juice-shop
+      urls: ["http://juice-shop:3000"]
+      includePaths: ["http://juice-shop:3000.*"]
+  parameters:
+    failOnError: true
+    progressToStdout: true
+
+jobs:
+  - type: spider
+    parameters:
+      context: juice-shop
+      maxDuration: 5
+  - type: spiderAjax
+    parameters:
+      context: juice-shop
+      maxDuration: 5
+      browserId: firefox-headless
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 10
+  - type: activeScan
+    parameters:
+      context: juice-shop
+      maxScanDurationInMins: 90
+  - type: report
+    parameters:
+      template: traditional-json-plus
+      reportDir: /zap/wrk
+      reportFile: zap-full-plus

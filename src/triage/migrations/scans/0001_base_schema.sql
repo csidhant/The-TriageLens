@@ -1,0 +1,3 @@
+-- scans migration 1: base schema.
+-- The tables in scans.py SCHEMA; a fresh database is created at this step.
+-- No statements: a fresh database already has this schema.

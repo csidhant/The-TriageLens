@@ -1,0 +1,31 @@
+# ZAP Automation Framework plan: spider + passive scan only (no attacks).
+# Writes lab/reports/zap-baseline-plus.json in the traditional-json-plus
+# template, which includes request/response headers and bodies per instance.
+env:
+  contexts:
+    - name: juice-shop
+      urls: ["http://juice-shop:3000"]
+      includePaths: ["http://juice-shop:3000.*"]
+  parameters:
+    failOnError: true
+    progressToStdout: true
+
+jobs:
+  - type: spider
+    parameters:
+      context: juice-shop
+      maxDuration: 5
+  # Juice Shop is a single-page app; the AJAX spider finds far more routes.
+  - type: spiderAjax
+    parameters:
+      context: juice-shop
+      maxDuration: 5
+      browserId: firefox-headless
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 10
+  - type: report
+    parameters:
+      template: traditional-json-plus
+      reportDir: /zap/wrk
+      reportFile: zap-baseline-plus

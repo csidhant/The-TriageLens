@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}Scanner comparison{% endblock %}
+{% block main %}
+<div class="pagehead"><div><h1>Scanner comparison</h1>
+  <p>Both sides are put on one scale (severity Critical to Info, confidence High to Low; a missing CWE is looked up from the alert name). Findings are never matched on the name alone: same CWE or category {{ weights.cwe_or_category }}, same endpoint {{ weights.endpoint }}, same parameter {{ weights.parameter }}, overlapping evidence {{ weights.evidence }}; a pair matches at {{ match_at }} or above.</p></div>
+  <div><a class="button plain" href="{{ url_for('compare_download', **args) }}">Download JSON (all scores)</a></div></div>
+<form class="filters" method="get">
+  <div><label for="mode">Study register</label>
+    <select id="mode" name="mode">
+      <option value="zap_vs_burp" {{ 'selected' if mode == 'zap_vs_burp' }}>OWASP ZAP vs Burp Suite</option>
+      <option value="scanner_vs_C" {{ 'selected' if mode == 'scanner_vs_C' }}>Scanner vs AI (condition C says genuine)</option>
+      <option value="scanner_vs_B" {{ 'selected' if mode == 'scanner_vs_B' }}>Scanner vs AI (condition B says genuine)</option>
+    </select></div>
+  <div><button type="submit" class="plain">Compare</button></div>
+</form>
+{% if sources %}
+<form class="filters" method="get">
+  <input type="hidden" name="mode" value="pick">
+  <div><label for="ua">A: scan or import</label><select id="ua" name="a">{% for k, v in sources %}<option value="{{ k }}" {{ 'selected' if sel_a == k }}>{{ v }}</option>{% endfor %}</select></div>
+  <div><label for="ub">B: scan or import</label><select id="ub" name="b">{% for k, v in sources %}<option value="{{ k }}" {{ 'selected' if sel_b == k }}>{{ v }}</option>{% endfor %}</select></div>
+  <div><button type="submit" class="plain">Compare these</button></div>
+</form>
+<p class="small muted">Live scans and imported reports (ZAP JSON or XML, Burp scan issues or saved items, from the Uploads page) compare the same way. Pick the same one on both sides to check the matcher: it gives 100% common.</p>
+{% endif %}
+{% if mode == 'zap_vs_burp' %}
+<div class="notice">The working set holds {{ nz }} ZAP findings and {{ nb }} Burp findings. Burp Community cannot export scanner issues, so the Burp side here is the manual findings from Burp testing, not a Burp scan. Burp scan reports can be compared after they are imported.</div>
+{% endif %}
+<div class="grid g4">
+  <div class="stat"><div class="k">{{ cmp.label_a }}</div><div class="v">{{ cmp.n_a }}</div><div class="s">findings</div></div>
+  <div class="stat"><div class="k">{{ cmp.label_b }}</div><div class="v">{{ cmp.n_b }}</div><div class="s">findings</div></div>
+  <div class="stat"><div class="k">Common</div><div class="v">{{ cmp.common|length }}</div><div class="s">matched pairs</div></div>
+  <div class="stat"><div class="k">Overlap</div><div class="v">{{ '%.0f'|format(cmp.overlap * 100) }}%</div><div class="s">common / all distinct</div></div>
+</div>
+
+<h2>Detection overlap by category</h2>
+<div class="panel bars">
+  {% set mx = [1] %}{% for c in cats %}{% if mx.append(c.common + c.only_a + c.only_b) %}{% endif %}{% endfor %}
+  {% set top = mx|max %}
+  <svg viewBox="0 0 560 {{ 24 + cats|length * 24 }}" role="img" aria-label="Findings per category: common, only {{ cmp.label_a }}, only {{ cmp.label_b }}">
+    {% for c in cats %}
+    {% set y = 8 + loop.index0 * 24 %}
+    <text x="0" y="{{ y + 13 }}" font-size="11" fill="currentColor">{{ c.category }}</text>
+    {% set w1 = c.common / top * 300 %}{% set w2 = c.only_a / top * 300 %}{% set w3 = c.only_b / top * 300 %}
+    <rect x="170" y="{{ y }}" width="{{ w1 }}" height="16" fill="var(--fp)"/>
+    <rect x="{{ 170 + w1 }}" y="{{ y }}" width="{{ w2 }}" height="16" fill="var(--genuine)"/>
+    <rect x="{{ 170 + w1 + w2 }}" y="{{ y }}" width="{{ w3 }}" height="16" fill="var(--chart-muted)"/>
+    <text x="{{ 175 + w1 + w2 + w3 }}" y="{{ y + 13 }}" font-size="11" fill="currentColor">{{ c.common + c.only_a + c.only_b }}</text>
+    {% endfor %}
+  </svg>
+  <div class="legend"><span><i class="sw-f"></i>Common</span><span><i class="sw-g"></i>Only {{ cmp.label_a }}</span><span><i class="sw-u"></i>Only {{ cmp.label_b }}</span></div>
+</div>
+
+{% macro fl(f) %}{% if f.engine.startswith('study-') %}<a href="{{ url_for('finding', fid=f.ref) }}">{{ f.name }}</a>{% else %}{{ f.name }}{% endif %}<br><span class="small muted mono">{{ f.http_method }} {{ f.url|truncate(60, True) }}{% if f.param %} · {{ f.param }}{% endif %} · {{ f.engine }}{% if f.rule_id %}:{{ f.rule_id }}{% endif %}</span>{% endmacro %}
+
+<h2>1. Common findings ({{ cmp.common|length }})</h2>
+<div class="tablewrap"><table>
+  <tr><th>{{ cmp.label_a }}</th><th>{{ cmp.label_b }}</th><th class="num">Score</th><th>Why they match</th></tr>
+  {% for p in cmp.common[:40] %}<tr><td>{{ fl(p.a) }}</td><td>{{ fl(p.b) }}</td><td class="num">{{ p.score }}</td><td class="small">{{ p.why }}</td></tr>
+  {% else %}<tr><td colspan="4" class="muted">No findings matched.</td></tr>{% endfor %}
+</table></div>
+
+<h2>2. Only in {{ cmp.label_a }} ({{ cmp.only_a|length }})</h2>
+<div class="tablewrap"><table>
+  <tr><th>Finding</th><th>Category</th><th>Risk</th><th>Confidence</th></tr>
+  {% for f in cmp.only_a[:40] %}<tr><td>{{ fl(f) }}</td><td>{{ f.category }}</td><td>{{ f.severity }}</td><td>{{ f.confidence or '—' }}</td></tr>
+  {% else %}<tr><td colspan="4" class="muted">None.</td></tr>{% endfor %}
+</table></div>
+{% if cmp.only_a|length > 40 %}<p class="small muted">First 40 of {{ cmp.only_a|length }} shown.</p>{% endif %}
+
+<h2>3. Only in {{ cmp.label_b }} ({{ cmp.only_b|length }})</h2>
+<div class="tablewrap"><table>
+  <tr><th>Finding</th><th>Category</th><th>Risk</th><th>Confidence</th></tr>
+  {% for f in cmp.only_b[:40] %}<tr><td>{{ fl(f) }}</td><td>{{ f.category }}</td><td>{{ f.severity }}</td><td>{{ f.confidence or '—' }}</td></tr>
+  {% else %}<tr><td colspan="4" class="muted">None.</td></tr>{% endfor %}
+</table></div>
+
+<h2>4. Severity differences ({{ cmp.severity_differences|length }})</h2>
+<div class="tablewrap"><table>
+  <tr><th>Finding</th><th>{{ cmp.label_a }}</th><th>{{ cmp.label_b }}</th></tr>
+  {% for p in cmp.severity_differences[:30] %}<tr><td>{{ fl(p.a) }}</td><td>{{ p.a.severity }}</td><td>{{ p.b.severity }}</td></tr>
+  {% else %}<tr><td colspan="3" class="muted">None among the matched pairs.</td></tr>{% endfor %}
+</table></div>
+
+<h2>5. Confidence differences ({{ cmp.confidence_differences|length }})</h2>
+<div class="tablewrap"><table>
+  <tr><th>Finding</th><th>{{ cmp.label_a }}</th><th>{{ cmp.label_b }}</th></tr>
+  {% for p in cmp.confidence_differences[:30] %}<tr><td>{{ fl(p.a) }}</td><td>{{ p.a.confidence or '—' }}</td><td>{{ p.b.confidence or '—' }}</td></tr>
+  {% else %}<tr><td colspan="3" class="muted">None among the matched pairs.</td></tr>{% endfor %}
+</table></div>
+
+<h2>6. Evidence differences ({{ cmp.evidence_differences|length }})</h2>
+<div class="tablewrap"><table>
+  <tr><th>Finding</th><th>Difference in evidence fields</th></tr>
+  {% for p in cmp.evidence_differences[:30] %}<tr><td>{{ fl(p.a) }}</td><td>{{ p.evidence_note }}</td></tr>
+  {% else %}<tr><td colspan="2" class="muted">None among the matched pairs.</td></tr>{% endfor %}
+</table></div>
+
+<h2>7. Possible false positives ({{ cmp.possible_false_positives|length }})</h2>
+<div class="tablewrap"><table>
+  <tr><th>Finding</th><th>From</th><th>Why it needs checking</th></tr>
+  {% for side, f, why in cmp.possible_false_positives[:40] %}<tr><td>{{ fl(f) }}</td><td>{{ side }}</td><td>{{ why }}</td></tr>
+  {% else %}<tr><td colspan="3" class="muted">None flagged.</td></tr>{% endfor %}
+</table></div>
+
+<h2>8. Unique findings</h2>
+<p>{{ cmp.only_a|length }} found only by {{ cmp.label_a }} and {{ cmp.only_b|length }} found only by {{ cmp.label_b }} (lists 2 and 3).</p>
+<p class="small muted">Matching rule: score = same CWE or category {{ weights.cwe_or_category }} + same endpoint {{ weights.endpoint }} + same parameter {{ weights.parameter }} + overlapping evidence {{ weights.evidence }}; pairs taken greedily from the highest score, one to one, matched at {{ match_at }} or above. On a tie, the same CWE and then the closer name go first. The download lists every pair with its score parts.</p>
+{% endblock %}

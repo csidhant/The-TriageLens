@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Triage accuracy{% endblock %}
+{% block main %}
+<div class="pagehead"><div><h1>Triage accuracy</h1>
+  <p>Each detector is scored against the {{ n_labelled }} frozen, hand-verified labels. No confidence score is used as accuracy.</p></div></div>
+
+<div class="notice"><b>This page scores triage, not detection.</b> It asks: given a finding that was already reported, was it called correctly? It cannot count vulnerabilities that no tool reported, so its recall and false-positive rate are not detection rates. Detection is measured against ground truth that also contains known-safe locations, on the <a href="{{ url_for('evaluation_page') }}">Detection accuracy</a> page.</div>
+
+<div class="notice"><b>How to read this.</b> Positive = "this finding is a real vulnerability". TP: labelled genuine and called genuine. FP: labelled false positive but called genuine. TN: labelled false positive and not called genuine. FN: labelled genuine but not called genuine. "Uncertain" counts as not calling it genuine. A metric with an empty denominator is shown as n/a.</div>
+
+<h2>Overall</h2>
+<div class="tablewrap"><table>
+  <tr><th>Detector</th><th class="num">n</th><th class="num">TP</th><th class="num">FP</th><th class="num">TN</th><th class="num">FN</th>
+      <th class="num">Accuracy</th><th class="num">Precision</th><th class="num">Recall</th><th class="num">F1</th><th class="num">FPR</th><th class="num">FNR</th><th class="num">Uncertain</th></tr>
+  {% for key, name in detectors %}{% set m = res.overall[key] %}
+  <tr><td>{{ name }}</td><td class="num">{{ m.n }}</td><td class="num">{{ m.tp }}</td><td class="num">{{ m.fp }}</td><td class="num">{{ m.tn }}</td><td class="num">{{ m.fn }}</td>
+      <td class="num">{{ m.accuracy|pct }}</td><td class="num">{{ m.precision|pct }}</td><td class="num">{{ m.recall|pct }}</td><td class="num">{{ m.f1|pct }}</td>
+      <td class="num">{{ m.fpr|pct }}</td><td class="num">{{ m.fnr|pct }}</td><td class="num">{{ m.uncertain }}</td></tr>
+  {% endfor %}
+</table></div>
+<p class="small muted">The scanner row covers ZAP findings only, because Burp manual findings carry no scanner confidence. "Framework without AI" keeps every imported finding, so its recall is 100% and its false positive rate shows how much noise the AI step has to remove.</p>
+
+<h2>Comparison chart</h2>
+<div class="panel bars">
+  <svg viewBox="0 0 560 {{ 30 + detectors|length * 74 }}" role="img" aria-label="Accuracy, precision, recall and F1 for each detector">
+    {% for key, name in detectors %}{% set m = res.overall[key] %}{% set y = 8 + loop.index0 * 74 %}
+    <text x="0" y="{{ y + 10 }}" font-size="11" fill="currentColor">{{ name|truncate(48, True) }}</text>
+    {% for lab, val, col in [('Accuracy', m.accuracy, 'var(--accent)'), ('Precision', m.precision, 'var(--genuine)'), ('Recall', m.recall, 'var(--fp)'), ('F1', m.f1, 'var(--c4)')] %}
+    {% set yy = y + 16 + loop.index0 * 14 %}
+    <text x="0" y="{{ yy + 9 }}" font-size="10" fill="currentColor">{{ lab }}</text>
+    <rect x="70" y="{{ yy }}" width="{{ (val or 0) * 400 }}" height="10" fill="{{ col }}"/>
+    <text x="{{ 74 + (val or 0) * 400 }}" y="{{ yy + 9 }}" font-size="10" fill="currentColor">{{ val|pct }}</text>
+    {% endfor %}
+    {% endfor %}
+  </svg>
+</div>
+
+<h2>By vulnerability category</h2>
+<form class="filters" method="get">
+  <div><label for="det">Detector</label>
+    <select id="det" name="det">{% for key, name in detectors %}<option value="{{ key }}" {{ 'selected' if det == key }}>{{ name }}</option>{% endfor %}</select></div>
+  <div><button type="submit" class="plain">Show</button></div>
+</form>
+<div class="tablewrap"><table>
+  <tr><th>Category</th><th class="num">n</th><th class="num">TP</th><th class="num">FP</th><th class="num">TN</th><th class="num">FN</th>
+      <th class="num">Accuracy</th><th class="num">Precision</th><th class="num">Recall</th><th class="num">F1</th></tr>
+  {% for cat in res.categories %}{% set m = res.by_category[det][cat] %}
+  <tr><td>{{ cat }}</td><td class="num">{{ m.n }}</td><td class="num">{{ m.tp }}</td><td class="num">{{ m.fp }}</td><td class="num">{{ m.tn }}</td><td class="num">{{ m.fn }}</td>
+      <td class="num">{{ m.accuracy|pct }}</td><td class="num">{{ m.precision|pct }}</td><td class="num">{{ m.recall|pct }}</td><td class="num">{{ m.f1|pct }}</td></tr>
+  {% else %}<tr><td colspan="10" class="muted">No labelled findings.</td></tr>{% endfor %}
+</table></div>
+
+<h2>What this does not measure</h2>
+<p>The working set holds only findings that a scanner or a manual test raised. A vulnerability that no tool reported is not in it, so true detection rates on a whole application need a complete list of its known vulnerabilities. Juice Shop publishes one (its challenge catalogue); a second application (for example DVWA) can be added the same way, with its own frozen labels. Small categories have only a few findings, so read their percentages with care.</p>
+{% endblock %}

@@ -1,0 +1,3 @@
+-- uploads migration 1: base schema.
+-- The tables in uploads.py SCHEMA.
+-- No statements: a fresh database already has this schema.

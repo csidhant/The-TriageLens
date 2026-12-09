@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Scans{% endblock %}
+{% block main %}
+<div class="pagehead"><div><h1>Scans</h1>
+  <p>Start an OWASP ZAP scan of an allowlisted lab target. Results are saved as a report file and kept apart from the study register.</p></div></div>
+
+<div class="notice"><b>Lab targets only.</b> Allowed addresses: {% for a in allow %}<code>{{ a }}</code>{% if not loop.last %}, {% endif %}{% endfor %}. The name must resolve to a loopback or private address, and ZAP must be running on this machine. One scan at a time, with a cool-down and an hourly limit. Everything here is written to the audit log.</div>
+
+{% set admin = g.user['role'] == 'admin' %}
+<div class="panel">
+  <h3>New scan</h3>
+  {% if not admin and not approved %}
+  <p class="muted">You have no approved targets yet. <a href="{{ url_for('targets_page') }}">Request a target</a> first: lab addresses are approved at once.</p>
+  {% else %}
+  <form method="post" action="{{ url_for('scans_start') }}" class="row" autocomplete="off">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <div><label for="ti">Approved target</label><select id="ti" name="target_id">
+      {% if admin %}<option value="">(type a URL instead)</option>{% endif %}
+      {% for t in approved %}<option value="{{ t['id'] }}">#{{ t['id'] }} {{ t['origin'] }}{% if admin and t['owner'] != g.user['username'] %} ({{ t['owner'] }}){% endif %}</option>{% endfor %}
+    </select></div>
+    {% if admin %}<div><label for="t">Or target URL</label><input id="t" type="text" name="target" maxlength="300" placeholder="http://127.0.0.1:3000/" spellcheck="false" autocapitalize="none"></div>{% endif %}
+    <div><label for="p">Scan type</label><select id="p" name="profile">{% for k, v in profiles.items() if admin or k in viewer_profiles %}<option value="{{ k }}">{{ v }}</option>{% endfor %}
+      {% if admin %}<option value="custom">Custom: the categories ticked below</option>{% endif %}</select></div>
+    {% if admin %}<details class="wide"><summary>Categories for a Custom scan (tick 2 to 8)</summary>
+      <div class="catgrid">{% for k, c in cats.items() if c.runnable %}<label class="small"><input type="checkbox" name="categories" value="{{ k }}"> {{ c.title }} <span class="muted">({{ c.mode }}{% if c.zap_active %}, attack requests{% endif %})</span></label>{% endfor %}</div>
+      <p class="small muted">Assisted-manual categories without automated checks are not listed: {% for k, c in cats.items() if not c.runnable %}{{ c.title }} ({{ c.wstg|join(', ') }}){% if not loop.last %}; {% endif %}{% endfor %}.</p>
+    </details>{% endif %}
+    <div><label><input type="checkbox" name="confirm" value="yes"> This is a lab target I am authorised to scan</label></div>
+    <div><button type="submit">Start scan</button></div>
+  </form>
+  {% if not admin %}<p class="small muted">Users may start Quick scans (spider, passive rules and built-in GET checks; no attack requests) of their own approved targets. Full, Specific, Custom and AI-Assisted scans are for administrators.</p>{% endif %}
+  {% endif %}
+</div>
+
+<h2>History</h2>
+<form class="filters" method="get" autocomplete="off">
+  <div><label for="fq">Search</label><input id="fq" type="search" name="q" value="{{ f.q }}" maxlength="100" placeholder="#, target, type, user, error"></div>
+  <div><label for="ff">From</label><input id="ff" type="date" name="from" value="{{ f.date_from }}"></div>
+  <div><label for="fto">To</label><input id="fto" type="date" name="to" value="{{ f.date_to }}"></div>
+  <div><label for="fs">State</label><select id="fs" name="state"><option value="">All</option>
+    {% for s in states %}<option value="{{ s }}" {{ 'selected' if f.state == s }}>{{ s }}</option>{% endfor %}</select></div>
+  <div><label for="fv">Has severity</label><select id="fv" name="severity"><option value="">Any</option>
+    {% for s in severities %}<option value="{{ s }}" {{ 'selected' if f.severity == s }}>{{ s }}</option>{% endfor %}</select></div>
+  <div><label for="fe">Engine</label><select id="fe" name="engine"><option value="">Any</option>
+    {% for e in engines %}<option value="{{ e }}" {{ 'selected' if f.engine == e }}>{{ 'ZAP' if e == 'zap' else 'Built-in checks' }}</option>{% endfor %}</select></div>
+  <div><label for="ft">Target contains</label><input id="ft" type="text" name="target" value="{{ f.target }}" maxlength="100"></div>
+  {% if g.user['role'] == 'admin' %}<div><label for="fu">User</label><input id="fu" type="text" name="user" value="{{ f.user }}" maxlength="40"></div>{% endif %}
+  <div><button type="submit" class="plain">Filter</button>{% if f.active() %} <a href="{{ url_for('scans_page') }}">Clear</a>{% endif %}</div>
+</form>
+{% if f.ignored %}<p class="notice small">Ignored invalid filter value(s): {{ f.ignored|join(', ') }}.</p>{% endif %}
+<p class="small muted">{{ total }} scan{{ '' if total == 1 else 's' }}{% if f.active() %} match{{ 'es' if total == 1 else '' }} the filters{% endif %}{% if pages > 1 %} &middot; page {{ page }} of {{ pages }}{% endif %}. "Has severity" and "Engine" match scans with at least one such finding.</p>
+<div class="tablewrap"><table>
+  <tr><th>#</th><th>Started by</th><th>Target</th><th>Type</th><th>State</th><th class="num">Progress</th><th class="num">Duration</th><th class="num">Alerts</th><th>Created</th></tr>
+  {% for j in jobs %}<tr><td><a href="{{ url_for('scan_detail', jid=j['id']) }}">{{ j['id'] }}</a></td><td>{{ j['username'] }}</td><td>{{ j['origin'] }}</td><td title="{{ label(j['profile']) }}">{{ j['profile'] }}</td>
+    <td>{{ j['state'] }}</td><td class="num">{{ j['progress'] }}%</td><td class="num">{{ scan_duration(j)|dur }}</td><td class="num">{{ j['alerts'] }}</td><td class="small">{{ j['created_at'][:16]|replace('T', ' ') }}</td></tr>
+  {% else %}<tr><td colspan="9" class="muted">{{ 'No scans match these filters.' if f.active() else 'No scans yet.' }}</td></tr>{% endfor %}
+</table></div>
+{% if pages > 1 %}<nav class="pager" aria-label="Scan history pages">
+  {% if page > 1 %}<a href="{{ url_for('scans_page', page=page - 1, **f.args()) }}">&larr; Newer</a>{% endif %}
+  <span class="muted">Page {{ page }} of {{ pages }}</span>
+  {% if page < pages %}<a href="{{ url_for('scans_page', page=page + 1, **f.args()) }}">Older &rarr;</a>{% endif %}
+</nav>{% endif %}
+{% endblock %}

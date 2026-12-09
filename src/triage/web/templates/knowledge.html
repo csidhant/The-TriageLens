@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Knowledge base{% endblock %}
+{% block main %}
+<div class="pagehead"><div><h1>Knowledge base</h1>
+  <p>Curated, attributed security references used to give the model background (condition D). It is read-only here and kept apart from the scanner evidence and from the frozen labels.</p></div></div>
+
+{% if not ready %}
+<div class="notice">No knowledge base yet. On the machine that runs the dashboard: <code>triage kb-import data/kb/seed_standards_and_labs.json</code> then <code>triage kb-build</code>.</div>
+{% else %}
+<div class="notice"><b>Not evidence.</b> A knowledge record explains what a weakness class is. It never proves that this application is vulnerable, and the model is told to cite scanner evidence (E) and background (K) separately.</div>
+
+<div class="tablewrap"><table>
+  <tr><th>Records</th><th>Documents</th><th>Indexed</th><th>Embedder</th><th>Condition D analyses stored</th></tr>
+  <tr><td class="num">{{ st.records }}</td><td class="num">{{ st.documents }}</td><td class="num">{{ st.vectors }}</td><td>{{ st.embedder or 'not built' }}</td><td class="num">{{ st.analyses }}</td></tr>
+</table></div>
+{% if st.frozen %}<div class="notice"><b>Frozen</b> on {{ st.frozen.frozen_at }} at snapshot <code>{{ st.frozen.snapshot[:16] }}</code>{% if st.frozen.snapshot != st.snapshot %} <b>but the current content no longer matches it</b>{% endif %}. {{ st.frozen.note }}</div>{% endif %}
+<p class="small muted">Snapshot hash <code>{{ st.snapshot[:16] }}</code> (sha256 of every record id, text and tag; freeze this value before a Condition D run).
+  Source tags: {% for t, n in st.by_tag.items() %}{{ t }} {{ n }}{% if not loop.last %}, {% endif %}{% endfor %}.
+  Condition D never retrieves records tagged juice-shop or dvwa unless a run says otherwise; the search below shows everything.</p>
+{% if rag %}<p class="small muted">Classifications so far: {% for r in rag %}{{ r.classification }} {{ r.n }}{% if not loop.last %}, {% endif %}{% endfor %}. "Confirmed" is only ever set from a manual label, never by the model.</p>{% endif %}
+
+<form method="get" action="{{ url_for('knowledge_page') }}" class="filters">
+  <input type="text" name="q" value="{{ q }}" maxlength="200" placeholder="Search, for example: SQL injection in login" aria-label="Search the knowledge base">
+  <select name="cat" aria-label="Category"><option value="">All categories</option>
+    {% for c in cats %}<option value="{{ c }}" {{ 'selected' if c == cat }}>{{ c }}</option>{% endfor %}</select>
+  <button type="submit">Search</button>
+</form>
+{% if error %}<div class="notice">{{ error }}</div>{% endif %}
+{% if q and not error %}
+<h2>Closest records for "{{ q }}"</h2>
+{% if hits %}
+<div class="tablewrap"><table>
+  <tr><th class="num">Score</th><th>Record</th><th>Category</th><th>Source</th><th>Why it matched</th></tr>
+  {% for h in hits %}<tr><td class="num">{{ '%.2f' % h.score }}</td><td><b>{{ h.record.id }}</b> {{ h.record.title }}<br><span class="small muted">{{ h.record.summary|truncate(220) }}</span></td>
+    <td>{{ h.record.category }}</td><td><a href="{{ h.record.source_url }}" rel="noopener noreferrer">{{ h.record.source }}</a> <span class="small muted">{{ h.record.source_tag }}</span></td><td class="small">{{ h.why }}</td></tr>{% endfor %}
+</table></div>
+{% else %}<p class="muted">No record is close enough.</p>{% endif %}
+{% endif %}
+
+<h2>All records{% if cat %} in {{ cat }}{% endif %} ({{ recs|length }})</h2>
+<div class="tablewrap"><table>
+  <tr><th>ID</th><th>Title</th><th>Category</th><th>Source</th><th>Tag</th><th>Licence</th></tr>
+  {% for r in recs %}<tr><td>{{ r.id }}</td><td>{{ r.title }}</td><td>{{ r.category }}</td>
+    <td><a href="{{ r.source_url }}" rel="noopener noreferrer">{{ r.source }}</a></td><td class="small">{{ r.source_tag }}</td><td class="small">{{ r.license }}</td></tr>{% endfor %}
+</table></div>
+{% endif %}
+{% endblock %}

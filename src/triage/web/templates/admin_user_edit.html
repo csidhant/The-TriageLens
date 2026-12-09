@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Edit user{% endblock %}
+{% block main %}
+<div class="pagehead"><div><h1>Edit {{ u['username'] }}</h1><p>Changing a role signs the user out of every session. All changes are written to the audit log.</p></div></div>
+<div class="panel">
+  <form method="post" action="{{ url_for('admin_user_edit', uid=u['id']) }}" class="row" autocomplete="off">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <div><label for="un">Username</label><input id="un" type="text" name="username" value="{{ u['username'] }}" required maxlength="40" autocapitalize="none" spellcheck="false"></div>
+    <div><label for="rl">Role</label><select id="rl" name="role" {{ 'disabled' if me }}>
+      <option value="user" {{ 'selected' if u['role'] == 'user' }}>User</option><option value="admin" {{ 'selected' if u['role'] == 'admin' }}>Administrator</option></select>
+      {% if me %}<input type="hidden" name="role" value="{{ u['role'] }}"><span class="small muted">You cannot change your own role.</span>{% endif %}</div>
+    <div><button type="submit">Save</button></div>
+  </form>
+  <p class="small muted">Renaming also moves this person's uploads and scan history to the new name.</p>
+</div>
+<p><a href="{{ url_for('admin_users') }}">Back to users</a></p>
+{% endblock %}

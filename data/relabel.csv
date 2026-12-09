@@ -1,0 +1,13 @@
+finding_id,name,method,url,parameter,label
+zap-10104-c1ca8350e7,User Agent Fuzzer,GET,http://juice-shop:3000/socket.io/?EIO=4&transport=polling&t=6fmnuybj&sid=VUcYoBiO8-UOTaroAAAH,Header User-Agent,false_positive
+zap-10098-ff22a41c0c,Cross-Domain Misconfiguration,GET,http://juice-shop:3000/assets/public/favicon_js.ico,,false_positive
+zap-10038-57dfabf65a,Content Security Policy (CSP) Header Not Set,GET,http://juice-shop:3000/ftp/eastere.gg,,genuine
+zap-3-d9e0d2b362,Session ID in URL Rewrite,POST,http://juice-shop:3000/socket.io/?EIO=4&transport=polling&t=dzv7zuoo&sid=-W6UoSb5rwd0h6boAAAB,sid,false_positive
+zap-10038-4c787b1b6b,Content Security Policy (CSP) Header Not Set,GET,http://juice-shop:3000/ftp/coupons_2013.md.bak,,genuine
+zap-10038-812fe0fa28,Content Security Policy (CSP) Header Not Set,GET,http://juice-shop:3000/ftp/suspicious_errors.yml,,genuine
+zap-10038-c746ff4522,Content Security Policy (CSP) Header Not Set,GET,http://juice-shop:3000/ftp/encrypt.pyc,,genuine
+zap-10021-38df5c2c4e,X-Content-Type-Options Header Missing,GET,http://juice-shop:3000/socket.io/?EIO=4&transport=polling&t=dzqnxh4f&sid=-W6UoSb5rwd0h6boAAAB,x-content-type-options,genuine
+burp-cc0f41021b,Sensitive Data in Token,POST,http://127.0.0.1:3000/rest/user/login,token,genuine
+zap-10038-fd238c36f3,Content Security Policy (CSP) Header Not Set,GET,http://juice-shop:3000/ftp/package-lock.json.bak,,genuine
+zap-40034-d2c435e80e,.env Information Leak,GET,http://juice-shop:3000/ftp/.env,,false_positive
+zap-10109-cd2c337f27,Modern Web Application,GET,http://juice-shop:3000/juice-shop/node_modules/express/lib/router/index.js:286:9,,false_positive

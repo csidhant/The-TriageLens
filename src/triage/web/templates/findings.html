@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Findings{% endblock %}
+{% block main %}
+<div class="pagehead"><div><h1>Findings</h1><p>The labelled working set, with the majority verdict of each condition.</p></div>
+  <div class="small muted">{{ rows|length }} shown</div></div>
+<form class="filters" method="get">
+  <div><label for="q">Search</label><input id="q" type="search" name="q" value="{{ q }}" placeholder="name, URL or ID"></div>
+  <div><label for="label">Label</label>
+    <select id="label" name="label">
+      <option value="">All</option>
+      <option value="genuine" {{ 'selected' if label == 'genuine' }}>Genuine</option>
+      <option value="false_positive" {{ 'selected' if label == 'false_positive' }}>False positive</option>
+    </select></div>
+  <div><label for="agree">Show</label>
+    <select id="agree" name="agree">
+      <option value="">All findings</option>
+      <option value="B" {{ 'selected' if agree == 'B' }}>Where B disagrees with the label</option>
+      <option value="C" {{ 'selected' if agree == 'C' }}>Where C disagrees with the label</option>
+    </select></div>
+  <div><button type="submit" class="plain">Apply</button></div>
+</form>
+<div class="tablewrap">
+<table>
+  <tr><th>Finding</th><th>Source</th><th>Risk</th><th>Label</th><th>B verdict</th><th>C verdict</th><th>C checker</th></tr>
+  {% for r in rows %}
+  <tr>
+    <td><a href="{{ url_for('finding', fid=r.id) }}">{{ r.name }}</a><br><span class="small muted mono">{{ r.method }} {{ r.url|truncate(70, True) }}</span></td>
+    <td>{{ r.source }}</td>
+    <td>{{ r.risk or '—' }}</td>
+    <td><span class="tag t-{{ r.label }}">{{ r.label|replace('_', ' ') or '—' }}</span></td>
+    <td class="{{ 'miss' if r.B and r.B != r.label }}"><span class="tag t-{{ r.B }}">{{ r.B|replace('_', ' ') or '—' }}</span></td>
+    <td class="{{ 'miss' if r.C and r.C != r.label }}"><span class="tag t-{{ r.C }}">{{ r.C|replace('_', ' ') or '—' }}</span></td>
+    <td>{% if r.C %}{% if r.C_checker_fail %}<span class="tag t-bad">failed</span>{% else %}<span class="tag t-ok">passed</span>{% endif %}{% endif %}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="7" class="muted">No findings match.</td></tr>
+  {% endfor %}
+</table>
+</div>
+<p class="small muted">A red edge marks a verdict that differs from the frozen label. "Uncertain" counts as an abstention.</p>
+{% endblock %}

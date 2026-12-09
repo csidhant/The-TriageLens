@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Uploaded reports{% endblock %}
+{% block main %}
+<div class="pagehead"><div><h1>Uploaded reports</h1>
+  <p>Upload a scanner report to read and compare it. Uploads are kept apart from the study register and its frozen labels.</p></div></div>
+{% if true %}
+<div class="panel">
+  <h3>Upload a report</h3>
+  <form method="post" action="{{ url_for('uploads_new') }}" enctype="multipart/form-data" class="row">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <div><label for="f">Report file (up to {{ max_mb }} MB)</label><input id="f" type="file" name="report" required></div>
+    <div><button type="submit">Upload</button></div>
+  </form>
+  <p class="small muted">Accepted: {% for k, v in kinds.items() %}{{ v }}{% if not loop.last %}, {% endif %}{% endfor %}. The format is detected from the content; ZAP's traditional-json-plus and traditional-xml reports carry the HTTP messages. Each import is recorded as its own scan (engine <code>zap-import</code> or <code>burp-import</code>) and compares like a live scan. XML with entity declarations or an external DTD is refused.</p>
+</div>
+{% endif %}
+{% if g.user['role'] != 'admin' %}<p class="small muted">You see only your own uploads. Administrators see all of them.</p>{% endif %}
+<div class="tablewrap"><table>
+  <tr><th>#</th><th>File</th><th>Format</th><th class="num">Findings</th><th>Uploaded by</th><th>When</th><th>SHA-256</th></tr>
+  {% for r in rows %}<tr><td><a href="{{ url_for('upload_detail', uid=r['id']) }}">{{ r['id'] }}</a></td><td>{{ r['filename'] }}</td><td>{{ kinds.get(r['kind'], r['kind']) }}<br><span class="small muted mono">{{ r['engine'] }}</span></td>
+    <td class="num">{{ r['n_findings'] }}</td><td>{{ r['username'] }}</td><td class="small">{{ r['uploaded_at'][:16]|replace('T', ' ') }}</td><td class="small"><code>{{ r['sha256'][:16] }}</code></td></tr>
+  {% else %}<tr><td colspan="7" class="muted">No uploads yet.</td></tr>{% endfor %}
+</table></div>
+{% if rows|length >= 2 %}<p><a href="{{ url_for('compare_page', mode='pick', a='upload:%d' % rows[1]['id'], b='upload:%d' % rows[0]['id']) }}">Compare the two newest uploads</a> (or pick any scan or import on the Compare page)</p>{% endif %}
+{% endblock %}

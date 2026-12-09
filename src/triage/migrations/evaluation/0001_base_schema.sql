@@ -1,0 +1,3 @@
+-- evaluation migration 1: base schema.
+-- The tables in evalv2/store.py SCHEMA.
+-- No statements: a fresh database already has this schema.

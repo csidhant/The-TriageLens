@@ -1,0 +1,315 @@
+{
+ "@programName": "ZAP",
+ "@version": "2.17.0",
+ "@generated": "hand-built fixture (Module 4 acceptance test)",
+ "site": [
+  {
+   "@name": "http://127.0.0.1:3000",
+   "@host": "127.0.0.1",
+   "@port": "3000",
+   "@ssl": "false",
+   "alerts": [
+    {
+     "pluginid": "10038",
+     "alertRef": "10038",
+     "alert": "Content Security Policy (CSP) Header Not Set",
+     "name": "Content Security Policy (CSP) Header Not Set",
+     "riskcode": "2",
+     "confidence": "3",
+     "riskdesc": "",
+     "desc": "<p>Content Security Policy (CSP) Header Not Set (hand-built Module 4 fixture).</p>",
+     "solution": "<p>See the category remediation.</p>",
+     "reference": "",
+     "cweid": "693",
+     "wascid": "0",
+     "sourceid": "1",
+     "count": "1",
+     "instances": [
+      {
+       "uri": "http://127.0.0.1:3000/",
+       "method": "GET",
+       "param": "",
+       "attack": "",
+       "evidence": "",
+       "otherinfo": "",
+       "request-header": "GET / HTTP/1.1\r\nHost: 127.0.0.1:3000\r\nCookie: token=FIXTURE-SECRET\r\n\r\n",
+       "request-body": "",
+       "response-header": "HTTP/1.1 200 OK\r\nServer: nginx/1.30.6\r\nContent-Type: text/html\r\n\r\n",
+       "response-body": "<html></html>"
+      }
+     ]
+    },
+    {
+     "pluginid": "10020",
+     "alertRef": "10020",
+     "alert": "Missing Anti-clickjacking Header",
+     "name": "Missing Anti-clickjacking Header",
+     "riskcode": "2",
+     "confidence": "2",
+     "riskdesc": "",
+     "desc": "<p>Missing Anti-clickjacking Header (hand-built Module 4 fixture).</p>",
+     "solution": "<p>See the category remediation.</p>",
+     "reference": "",
+     "cweid": "1021",
+     "wascid": "0",
+     "sourceid": "1",
+     "count": "1",
+     "instances": [
+      {
+       "uri": "http://127.0.0.1:3000/",
+       "method": "GET",
+       "param": "x-frame-options",
+       "attack": "",
+       "evidence": "",
+       "otherinfo": "",
+       "request-header": "GET / HTTP/1.1\r\nHost: 127.0.0.1:3000\r\nCookie: token=FIXTURE-SECRET\r\n\r\n",
+       "request-body": "",
+       "response-header": "HTTP/1.1 200 OK\r\nServer: nginx/1.30.6\r\nContent-Type: text/html\r\n\r\n",
+       "response-body": "<html></html>"
+      }
+     ]
+    },
+    {
+     "pluginid": "10010",
+     "alertRef": "10010",
+     "alert": "Cookie No HttpOnly Flag",
+     "name": "Cookie No HttpOnly Flag",
+     "riskcode": "1",
+     "confidence": "2",
+     "riskdesc": "",
+     "desc": "<p>Cookie No HttpOnly Flag (hand-built Module 4 fixture).</p>",
+     "solution": "<p>See the category remediation.</p>",
+     "reference": "",
+     "cweid": "1004",
+     "wascid": "0",
+     "sourceid": "1",
+     "count": "1",
+     "instances": [
+      {
+       "uri": "http://127.0.0.1:3000/rest/user/login",
+       "method": "GET",
+       "param": "token",
+       "attack": "",
+       "evidence": "Set-Cookie: token",
+       "otherinfo": "",
+       "request-header": "GET /rest/user/login HTTP/1.1\r\nHost: 127.0.0.1:3000\r\nCookie: token=FIXTURE-SECRET\r\n\r\n",
+       "request-body": "",
+       "response-header": "HTTP/1.1 200 OK\r\nServer: nginx/1.30.6\r\nContent-Type: text/html\r\nSet-Cookie: token=FIXTURE-SECRET; Path=/\r\n\r\n",
+       "response-body": "<html></html>"
+      }
+     ]
+    },
+    {
+     "pluginid": "10098",
+     "alertRef": "10098",
+     "alert": "Cross-Domain Misconfiguration",
+     "name": "Cross-Domain Misconfiguration",
+     "riskcode": "2",
+     "confidence": "2",
+     "riskdesc": "",
+     "desc": "<p>Cross-Domain Misconfiguration (hand-built Module 4 fixture).</p>",
+     "solution": "<p>See the category remediation.</p>",
+     "reference": "",
+     "cweid": "264",
+     "wascid": "0",
+     "sourceid": "1",
+     "count": "1",
+     "instances": [
+      {
+       "uri": "http://127.0.0.1:3000/api/Products",
+       "method": "GET",
+       "param": "",
+       "attack": "",
+       "evidence": "Access-Control-Allow-Origin: *",
+       "otherinfo": "",
+       "request-header": "GET /api/Products HTTP/1.1\r\nHost: 127.0.0.1:3000\r\nCookie: token=FIXTURE-SECRET\r\n\r\n",
+       "request-body": "",
+       "response-header": "HTTP/1.1 200 OK\r\nServer: nginx/1.30.6\r\nContent-Type: text/html\r\nAccess-Control-Allow-Origin: *\r\n\r\n",
+       "response-body": "<html></html>"
+      }
+     ]
+    },
+    {
+     "pluginid": "40018",
+     "alertRef": "40018",
+     "alert": "SQL Injection",
+     "name": "SQL Injection",
+     "riskcode": "3",
+     "confidence": "2",
+     "riskdesc": "",
+     "desc": "<p>SQL Injection (hand-built Module 4 fixture).</p>",
+     "solution": "<p>See the category remediation.</p>",
+     "reference": "",
+     "cweid": "89",
+     "wascid": "0",
+     "sourceid": "1",
+     "count": "1",
+     "instances": [
+      {
+       "uri": "http://127.0.0.1:3000/rest/products/search",
+       "method": "GET",
+       "param": "q",
+       "attack": "",
+       "evidence": "SQLITE_ERROR",
+       "otherinfo": "",
+       "request-header": "GET /rest/products/search HTTP/1.1\r\nHost: 127.0.0.1:3000\r\nCookie: token=FIXTURE-SECRET\r\n\r\n",
+       "request-body": "",
+       "response-header": "HTTP/1.1 200 OK\r\nServer: nginx/1.30.6\r\nContent-Type: text/html\r\n\r\n",
+       "response-body": "{\"error\":{\"message\":\"SQLITE_ERROR: incomplete input\"}}"
+      }
+     ]
+    },
+    {
+     "pluginid": "10036",
+     "alertRef": "10036",
+     "alert": "Server Leaks Version Information via \"Server\" HTTP Response Header Field",
+     "name": "Server Leaks Version Information via \"Server\" HTTP Response Header Field",
+     "riskcode": "1",
+     "confidence": "3",
+     "riskdesc": "",
+     "desc": "<p>Server Leaks Version Information via \"Server\" HTTP Response Header Field (hand-built Module 4 fixture).</p>",
+     "solution": "<p>See the category remediation.</p>",
+     "reference": "",
+     "cweid": "497",
+     "wascid": "0",
+     "sourceid": "1",
+     "count": "1",
+     "instances": [
+      {
+       "uri": "http://127.0.0.1:3000/",
+       "method": "GET",
+       "param": "",
+       "attack": "",
+       "evidence": "nginx/1.30.6",
+       "otherinfo": "",
+       "request-header": "GET / HTTP/1.1\r\nHost: 127.0.0.1:3000\r\nCookie: token=FIXTURE-SECRET\r\n\r\n",
+       "request-body": "",
+       "response-header": "HTTP/1.1 200 OK\r\nServer: nginx/1.30.6\r\nContent-Type: text/html\r\n\r\n",
+       "response-body": "<html></html>"
+      }
+     ]
+    },
+    {
+     "pluginid": "0",
+     "alertRef": "0",
+     "alert": "Directory Browsing",
+     "name": "Directory Browsing",
+     "riskcode": "2",
+     "confidence": "2",
+     "riskdesc": "",
+     "desc": "<p>Directory Browsing (hand-built Module 4 fixture).</p>",
+     "solution": "<p>See the category remediation.</p>",
+     "reference": "",
+     "cweid": "548",
+     "wascid": "0",
+     "sourceid": "1",
+     "count": "1",
+     "instances": [
+      {
+       "uri": "http://127.0.0.1:3000/ftp/",
+       "method": "GET",
+       "param": "",
+       "attack": "",
+       "evidence": "listing directory /ftp",
+       "otherinfo": "",
+       "request-header": "GET /ftp/ HTTP/1.1\r\nHost: 127.0.0.1:3000\r\nCookie: token=FIXTURE-SECRET\r\n\r\n",
+       "request-body": "",
+       "response-header": "HTTP/1.1 200 OK\r\nServer: nginx/1.30.6\r\nContent-Type: text/html\r\n\r\n",
+       "response-body": "<title>listing directory /ftp</title>"
+      }
+     ]
+    },
+    {
+     "pluginid": "10096",
+     "alertRef": "10096",
+     "alert": "Timestamp Disclosure - Unix",
+     "name": "Timestamp Disclosure - Unix",
+     "riskcode": "0",
+     "confidence": "1",
+     "riskdesc": "",
+     "desc": "<p>Timestamp Disclosure - Unix (hand-built Module 4 fixture).</p>",
+     "solution": "<p>See the category remediation.</p>",
+     "reference": "",
+     "cweid": "497",
+     "wascid": "0",
+     "sourceid": "1",
+     "count": "1",
+     "instances": [
+      {
+       "uri": "http://127.0.0.1:3000/main.js",
+       "method": "GET",
+       "param": "",
+       "attack": "",
+       "evidence": "1650000000",
+       "otherinfo": "",
+       "request-header": "GET /main.js HTTP/1.1\r\nHost: 127.0.0.1:3000\r\nCookie: token=FIXTURE-SECRET\r\n\r\n",
+       "request-body": "",
+       "response-header": "HTTP/1.1 200 OK\r\nServer: nginx/1.30.6\r\nContent-Type: text/html\r\n\r\n",
+       "response-body": "<html></html>"
+      }
+     ]
+    },
+    {
+     "pluginid": "10027",
+     "alertRef": "10027",
+     "alert": "Information Disclosure - Suspicious Comments",
+     "name": "Information Disclosure - Suspicious Comments",
+     "riskcode": "0",
+     "confidence": "1",
+     "riskdesc": "",
+     "desc": "<p>Information Disclosure - Suspicious Comments (hand-built Module 4 fixture).</p>",
+     "solution": "<p>See the category remediation.</p>",
+     "reference": "",
+     "cweid": "615",
+     "wascid": "0",
+     "sourceid": "1",
+     "count": "1",
+     "instances": [
+      {
+       "uri": "http://127.0.0.1:3000/main.js",
+       "method": "GET",
+       "param": "",
+       "attack": "",
+       "evidence": "TODO",
+       "otherinfo": "",
+       "request-header": "GET /main.js HTTP/1.1\r\nHost: 127.0.0.1:3000\r\nCookie: token=FIXTURE-SECRET\r\n\r\n",
+       "request-body": "",
+       "response-header": "HTTP/1.1 200 OK\r\nServer: nginx/1.30.6\r\nContent-Type: text/html\r\n\r\n",
+       "response-body": "<html></html>"
+      }
+     ]
+    },
+    {
+     "pluginid": "10109",
+     "alertRef": "10109",
+     "alert": "Modern Web Application",
+     "name": "Modern Web Application",
+     "riskcode": "0",
+     "confidence": "2",
+     "riskdesc": "",
+     "desc": "<p>Modern Web Application (hand-built Module 4 fixture).</p>",
+     "solution": "<p>See the category remediation.</p>",
+     "reference": "",
+     "cweid": "-1",
+     "wascid": "0",
+     "sourceid": "1",
+     "count": "1",
+     "instances": [
+      {
+       "uri": "http://127.0.0.1:3000/",
+       "method": "GET",
+       "param": "",
+       "attack": "",
+       "evidence": "",
+       "otherinfo": "",
+       "request-header": "GET / HTTP/1.1\r\nHost: 127.0.0.1:3000\r\nCookie: token=FIXTURE-SECRET\r\n\r\n",
+       "request-body": "",
+       "response-header": "HTTP/1.1 200 OK\r\nServer: nginx/1.30.6\r\nContent-Type: text/html\r\n\r\n",
+       "response-body": "<html></html>"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

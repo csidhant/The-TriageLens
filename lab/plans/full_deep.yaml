@@ -1,0 +1,39 @@
+# Week 3 deeper scan: longer spiders, stronger active scan, lower threshold.
+# Same lab and context as full.yaml. Report: lab/reports/zap-deep-plus.json
+env:
+  contexts:
+    - name: juice-shop
+      urls: ["http://juice-shop:3000"]
+      includePaths: ["http://juice-shop:3000.*"]
+  parameters:
+    failOnError: true
+    progressToStdout: true
+
+jobs:
+  - type: spider
+    parameters:
+      context: juice-shop
+      maxDuration: 15
+      maxDepth: 10
+  - type: spiderAjax
+    parameters:
+      context: juice-shop
+      maxDuration: 20
+      maxCrawlDepth: 10
+      numberOfBrowsers: 2
+      browserId: firefox-headless
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 15
+  - type: activeScan
+    parameters:
+      context: juice-shop
+      maxScanDurationInMins: 150
+    policyDefinition:
+      defaultStrength: high
+      defaultThreshold: low
+  - type: report
+    parameters:
+      template: traditional-json-plus
+      reportDir: /zap/wrk
+      reportFile: zap-deep-plus

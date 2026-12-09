@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}System health{% endblock %}
+{% block main %}
+<div class="pagehead"><div><h1>System health</h1>
+  <p>Everything TriageLens needs, checked now: machine resources, settings, secrets (never shown), databases, the frozen study, the lab, ZAP and the local model. The same check runs in a terminal with <code>make doctor</code>.</p></div>
+  <div class="small muted nowrap"><a href="{{ url_for('admin_health') }}">Check again</a></div></div>
+<div class="notice {{ 'warn' if fails else '' }}"><b>Result:</b> {{ summary }}.</div>
+{% set ns = namespace(area=None) %}
+<div class="tablewrap health"><table>
+  <tr><th>Status</th><th>Check</th><th>Detail</th><th>How to fix</th></tr>
+  {% for c in checks %}
+  {% if c.area != ns.area %}{% set ns.area = c.area %}<tr><td colspan="4"><b>{{ c.area }}</b></td></tr>{% endif %}
+  <tr><td><span class="st st-{{ c.status }}">{{ c.status|upper }}</span></td><td>{{ c.name }}</td><td class="small">{{ c.detail }}</td>
+    <td class="small">{% if c.fix %}<code>{{ c.fix }}</code>{% else %}<span class="muted">—</span>{% endif %}</td></tr>
+  {% endfor %}
+</table></div>
+<p class="small muted">Warnings do not stop the dashboard: without the model only AI analysis is unavailable; without ZAP or a lab app, scans of that app are unavailable. Active scans are refused when free memory is below the limit on the Scan settings page.</p>
+{% endblock %}

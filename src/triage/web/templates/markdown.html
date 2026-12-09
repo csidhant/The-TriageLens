@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block main %}
+<div class="pagehead"><div><h1>{{ title }}</h1>
+  <p>{% if source %}From <code>results/{{ source }}</code>, generated {{ updated }}.{% else %}Not generated yet.{% endif %}</p></div></div>
+{% if body %}<div class="panel md">{{ body }}</div>
+{% else %}<div class="notice">{{ hint }}</div>{% endif %}
+{% endblock %}

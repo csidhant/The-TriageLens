@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Audit log{% endblock %}
+{% block main %}
+<div class="pagehead"><div><h1>Audit log</h1><p>The latest 200 security events, newest first.</p></div></div>
+<div class="tablewrap">
+<table>
+  <tr><th>Time (UTC)</th><th>User</th><th>Event</th><th>Detail</th><th>From</th></tr>
+  {% for e in events %}
+  <tr>
+    <td class="small nowrap">{{ e.at[:19]|replace('T', ' ') }}</td>
+    <td>{{ e.username or '—' }}</td>
+    <td><span class="tag {{ 't-bad' if e.event in ('login_failed', 'forbidden') else 't-' }}">{{ e.event|replace('_', ' ') }}</span></td>
+    <td class="small">{{ e.detail }}</td>
+    <td class="small mono">{{ e.remote }}</td>
+  </tr>
+  {% else %}<tr><td colspan="5" class="muted">No events yet.</td></tr>{% endfor %}
+</table>
+</div>
+{% endblock %}

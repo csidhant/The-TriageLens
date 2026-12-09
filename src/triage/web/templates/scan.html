@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% from "_charts.html" import risk_bars %}
+{% block title %}Scan {{ j['id'] }}{% endblock %}
+{% block head %}{% if active %}<meta http-equiv="refresh" content="3">{% endif %}{% endblock %}
+{% block main %}
+<div class="pagehead"><div><h1>Scan {{ j['id'] }}</h1>
+  <p>{{ label }} &middot; {{ j['origin'] }}, started by {{ j['username'] }}{% if j['parent_job_id'] %} (AI proposal from <a href="{{ url_for('scan_detail', jid=j['parent_job_id']) }}">scan {{ j['parent_job_id'] }}</a>){% endif %}. {% if active %}This page refreshes every 3 seconds.{% endif %}</p></div></div>
+
+<div class="panel">
+  <p><b>{{ j['state']|capitalize }}</b>{% if j['phase'] %}: {{ j['phase'] }}{% endif %}</p>
+  <svg viewBox="0 0 420 16" role="img" aria-label="Progress {{ j['progress'] }} percent" width="100%" height="16">
+    <rect x="0" y="2" width="400" height="12" rx="3" fill="var(--line, #ddd)"/>
+    <rect x="0" y="2" width="{{ j['progress'] * 4 }}" height="12" rx="3" fill="var(--accent)"/>
+  </svg>
+  <p class="small muted">{{ j['progress'] }}%</p>
+  {% if scan_active %}
+  <form method="post" action="{{ url_for('scan_stop', jid=j['id']) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button type="submit">Stop scan</button></form>
+  {% endif %}
+  <p class="small muted">Duration: {{ scan_duration(j)|dur }}</p>
+  <dl class="config small">
+    <dt>Profile</dt><dd>{{ j['profile'] }} ({{ label }})</dd>
+    <dt>Target</dt><dd>{{ j['origin'] }}{% if pinned %} (pinned to {{ pinned|join(', ') }}){% endif %}</dd>
+    <dt>Created</dt><dd>{{ j['created_at'][:19]|replace('T', ' ') }} UTC</dd>
+    <dt>Started</dt><dd>{{ (j['started_at'] or '')[:19]|replace('T', ' ') or 'not started' }}</dd>
+    <dt>Finished</dt><dd>{{ (j['finished_at'] or '')[:19]|replace('T', ' ') or '-' }}</dd>
+  </dl>
+  {% if prev and j['report_path'] %}<p><a href="{{ url_for('compare_page', mode='pick', a='scan:' ~ prev['id'], b='scan:' ~ j['id']) }}">Compare with the previous scan of this target (#{{ prev['id'] }}, {{ prev['created_at'][:10] }})</a></p>
+  {% elif j['report_path'] %}<p class="small muted">No earlier scan of this target with a result{{ '' if g.user['role'] == 'admin' else ' of yours' }} to compare with.</p>{% endif %}
+  {% if j['error'] %}<div class="notice"><b>Problem:</b> {{ j['error'] }}</div>{% endif %}
+</div>
+
+{% if j['report_path'] %}
+<h2>Result</h2>
+<div class="tablewrap"><table>
+  <tr><th>Findings</th>{% for k, v in risk.items() %}<th class="num">{{ k }}</th>{% endfor %}</tr>
+  <tr><td class="num">{{ j['alerts'] }}</td>{% for k, v in risk.items() %}<td class="num">{{ v }}</td>{% endfor %}</tr>
+</table></div>
+{{ risk_bars(risk, "Findings by scanner risk") }}
+<p class="small muted">ZAP report file: <code>{{ j['report_path'] }}</code>; unified findings also in <code>{{ j['report_path'][:-5] }}.findings.json</code>. Neither is in the study register; importing a scan (<code>triage import-zap</code>) is only for a separately approved dataset, never the frozen study.</p>
+{% endif %}
+
+{% if summary %}
+<h2>Executive summary</h2>
+<div class="panel">
+  <p>{{ summary.executive_summary }}</p>
+  <p class="small muted">Written by code from the stored counts, not by a model.
+    Technical report: <a href="{{ url_for('scan_report', jid=j['id'], fmt='md') }}">Markdown</a> ·
+    <a href="{{ url_for('scan_report', jid=j['id'], fmt='html') }}">HTML</a> ·
+    <a href="{{ url_for('scan_report', jid=j['id'], fmt='json') }}">JSON</a> ·
+    <a href="{{ url_for('scan_report', jid=j['id'], fmt='sarif') }}" title="SARIF 2.1.0, for GitHub code scanning, DefectDojo and other tools">SARIF</a></p>
+</div>
+
+<h2>AI analysis <span class="small muted">(condition D, prompt v2.0)</span></h2>
+<div class="panel">
+  <p class="small">The local model (<code>{{ model }}</code>) reads one finding's evidence and general background knowledge, and fills fixed fields. Code turns those fields into a class: Likely, Potential, False Positive or Needs Manual Verification. <b>The AI can never mark a finding Confirmed</b>: only a deterministic verifier or a person can.</p>
+  {% if global_busy %}<p class="small"><b>An analysis is running</b> (scan {{ global_busy['job_id'] }}, {{ global_busy['done'] }} of {{ global_busy['total'] }}). Wait for it to finish.</p>
+  {% else %}
+  <form method="post" action="{{ url_for('scan_analyse', jid=j['id']) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <button type="submit">Analyse up to {{ batch_max }} findings (one per rule, highest severity first)</button></form>
+  {% endif %}
+  {% if batches %}<div class="tablewrap"><table><tr><th>Batch</th><th>By</th><th>State</th><th class="num">Done</th><th>Problem</th></tr>
+    {% for b in batches %}<tr><td>{{ b['id'] }}</td><td>{{ b['username'] }}</td><td>{{ b['state'] }}</td><td class="num">{{ b['done'] }} / {{ b['total'] }}</td><td class="small">{{ b['error'] or '' }}</td></tr>{% endfor %}
+  </table></div>{% endif %}
+</div>
+{% endif %}
+
+{% if proposals %}
+<h2>AI proposals <span class="small muted">(AI suggestion, not verified)</span></h2>
+<p class="small muted">The local model read only the finding names and paths above and proposed these categories. Nothing runs until an administrator approves it; an approved proposal starts a Specific scan of the same target, with the usual limits and checks.</p>
+<div class="tablewrap"><table>
+  <tr><th>Category</th><th>Reason given by the model</th><th>State</th><th></th></tr>
+  {% for p in proposals %}<tr><td>{{ cats[p['category']].title if p['category'] in cats else p['category'] }}</td><td>{{ p['reason'] }}</td>
+    <td>{{ p['status'] }}{% if p['child_job_id'] %} (<a href="{{ url_for('scan_detail', jid=p['child_job_id']) }}">scan {{ p['child_job_id'] }}</a>){% endif %}</td>
+    <td>{% if p['status'] == 'pending' and g.user['role'] == 'admin' %}<form method="post" action="{{ url_for('scan_proposal', jid=j['id'], pid=p['id']) }}" class="inline">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}"><label class="small"><input type="checkbox" name="confirm" value="yes"> authorised lab target</label>
+      <button type="submit" name="action" value="approve" class="plain">Approve and run</button> <button type="submit" name="action" value="reject" class="plain">Reject</button></form>{% endif %}</td></tr>{% endfor %}
+</table></div>
+{% endif %}
+
+{% if findings %}
+<h2>Findings ({{ findings|length }})</h2>
+<p class="small muted">Severity and confidence are the scanner's. "Class" is the final class: Confirmed only from a verifier or a person; otherwise the AI's advisory class, or "Not analysed". Open a finding to see its three layers.</p>
+<div class="tablewrap"><table>
+  <tr><th>Severity</th><th>Confidence</th><th>Class</th><th>Category</th><th>Finding</th><th>URL / parameter</th><th>Method</th><th>CWE</th><th>Top 10</th></tr>
+  {% for f in findings %}<tr><td>{{ f['severity'] }}</td><td>{{ f['confidence'] }}</td>
+    <td><span class="cls cls-{{ f.decision.final|replace(' ', '-') }} {{ 'cls-confirmed' if f.decision.final == 'Confirmed' else ('cls-ai' if f.decision.decided_by == 'AI interpretation' else '') }}">{{ f.decision.final }}</span><br><span class="small muted">{{ f.decision.decided_by }}</span></td>
+    <td>{{ cats[f['category']].title if f['category'] in cats else f['category'] }}<br><span class="small muted">{{ f['mode'] }}</span></td>
+    <td><a href="{{ url_for('scan_finding', jid=j['id'], fid=f['id']) }}">{{ f['name'] }}</a>{% if f.hints %}<br><span class="small muted">{{ f.hints|length }} hint(s)</span>{% endif %}{% if f.injection %}<br><span class="tag t-bad" title="The evidence contains text aimed at an AI">possible prompt injection</span>{% endif %}</td>
+    <td class="small"><code>{{ f['url'][:120] }}</code>{% if f['param'] %}<br>param <code>{{ f['param'] }}</code>{% endif %}</td>
+    <td class="small mono">{{ f['method'] }}</td><td class="small">{{ f['cwe']|join(', ') }}</td><td class="small">{{ f['owasp_top10']|join(', ') }}</td></tr>{% endfor %}
+</table></div>
+{% endif %}
+
+<h2>Log</h2>
+<div class="tablewrap"><table>
+  {% for e in events %}<tr><td class="small">{{ e['at'][11:19] }}</td><td>{{ e['message'] }}</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

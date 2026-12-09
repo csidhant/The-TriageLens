@@ -1,0 +1,46 @@
+# Runs on every push and pull request: the test suite, a security lint and a dependency audit.
+# Nothing here scans a network target; the tests use fake ZAP and fake model servers.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+      - name: Install
+        run: python -m pip install -e ".[dev]"
+      - name: Tests
+        run: python -m pytest -q
+
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: python -m pip install -e . bandit pip-audit
+      - name: Bandit (fails on high severity; lower ones are triaged in docs/SECURITY_REVIEW.md)
+        run: python -m bandit -q -r src -lll
+      - name: Dependency audit
+        run: python -m pip_audit
+      - name: Repository check (no secrets, personal databases or huge files)
+        run: ./scripts/check_before_push.sh

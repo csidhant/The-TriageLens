@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}How it works{% endblock %}
+{% block main %}
+<div class="pagehead"><div><h1>How it works</h1><p>What TriageLens does, in plain words first, then the details for researchers and developers.</p></div></div>
+
+<div class="panel welcome">
+  <h3>In one sentence</h3>
+  <p>Security scanners such as OWASP ZAP report many possible problems, and many of them are false alarms. TriageLens helps a tester sort them: it scans practice apps in your own lab, gives every finding to a <b>local AI</b> together with the evidence and trusted OWASP and CWE references, and shows the AI's opinion next to the evidence. <b>The AI advises; a person decides.</b> Nothing is sent to the internet.</p>
+</div>
+
+<h2>The flow of one finding</h2>
+<ol class="pipe">
+  <li><b>Scan</b><span>ZAP and built-in checks test an approved lab app</span></li>
+  <li><b>Collect</b><span>Findings are cleaned, de-duplicated and given a category</span></li>
+  <li><b>Look up</b><span>Matching OWASP and CWE guidance is found in the knowledge base</span></li>
+  <li><b>AI opinion</b><span>The local model explains the finding and must quote the evidence</span></li>
+  <li><b>You decide</b><span>Verify with a note, then export the report</span></li>
+</ol>
+
+<div class="grid g2">
+  <div class="panel">
+    <h3>What can be scanned</h3>
+    <p class="small">Only the practice apps of your own lab, on this machine:</p>
+    <ul class="small">
+      <li><b>OWASP Juice Shop</b> on <code>127.0.0.1:3000</code></li>
+      <li><b>DVWA</b> on <code>127.0.0.1:4280</code></li>
+      <li><b>OWASP Benchmark</b> on <code>127.0.0.1:8443</code> (used to measure accuracy)</li>
+    </ul>
+    <p class="small muted">Any internet address is refused, even if someone adds it to the list: scanning a site without its owner's permission is illegal (UK Computer Misuse Act 1990). Users request a target on the Targets page; an administrator approves it.</p>
+    <h3>Scan types</h3>
+    <ul class="small">
+      <li><b>Quick</b>: crawls the app and looks only; sends no attacks. Start here.</li>
+      <li><b>Full</b>: Quick plus ZAP's active attack rules. Slow and heavy (needs free memory).</li>
+      <li><b>Specific / Custom</b>: only the rules of one or a few categories (for example SQL injection).</li>
+      <li><b>AI-Assisted</b>: a Quick scan, then the AI proposes follow-up categories; each runs only after an administrator approves it.</li>
+    </ul>
+  </div>
+  <div class="panel">
+    <h3>The five classes</h3>
+    <div class="tablewrap"><table>
+      <tr><th>Class</th><th>Meaning</th><th>Who can set it</th></tr>
+      <tr><td><span class="cls cls-Confirmed">Confirmed</span></td><td>Proven real</td><td>Only the automatic verifier or a person, never the AI</td></tr>
+      <tr><td><span class="cls cls-Likely">Likely</span></td><td>Probably real; strong evidence</td><td>AI suggestion (advisory)</td></tr>
+      <tr><td><span class="cls cls-Potential">Potential</span></td><td>Possible; evidence is weak</td><td>AI suggestion (advisory)</td></tr>
+      <tr><td><span class="cls cls-Needs-Manual-Verification">Needs Manual Verification</span></td><td>A person must test it</td><td>AI, or a category that always needs a person</td></tr>
+      <tr><td><span class="cls cls-False-Positive">False Positive</span></td><td>Probably a false alarm</td><td>AI suggestion (advisory)</td></tr>
+    </table></div>
+    <p class="small muted">The class is set by fixed rules in code from the AI's structured answer, not from its wording. If the AI's answer cites evidence that does not exist or misquotes it, the checker marks it as failed.</p>
+  </div>
+</div>
+
+<h2>For researchers: the frozen study</h2>
+<p class="small muted">The pages under "Research · frozen" show the original study: 50 scanner findings labelled by hand and three ways of triaging them (A, B, C). That data is frozen: the dashboard only reads it. Condition D is the extension with retrieved knowledge.</p>
+
+<h3>Experimental conditions</h3>
+<div class="tablewrap"><table>
+  <tr><th>Condition</th><th>What decides the verdict</th><th>Purpose</th></tr>
+  <tr><td>A</td><td>ZAP's own confidence: High or Medium = genuine, Low = false positive</td><td>Baseline: the scanner alone</td></tr>
+  <tr><td>B</td><td>Local LLM given the alert name, description, URL and CWE only</td><td>Like pasting an alert into a chatbot</td></tr>
+  <tr><td>C</td><td>Local LLM given the alert plus numbered evidence E1…En, told to cite and quote it</td><td>TriageLens evidence-grounding</td></tr>
+  <tr><td>D</td><td>Local LLM given the alert, numbered evidence E1…En and retrieved reference knowledge K1…Kn (kept separate); a person's label, never the model, can make a finding Confirmed</td><td>Extension experiment, run and reported separately from B and C</td></tr>
+</table></div>
+
+<h2>For developers</h2>
+<h3>Code modules</h3>
+<div class="tablewrap"><table>
+  <tr><th>Module</th><th>Responsibility</th><th>Requirement</th></tr>
+  <tr><td class="mono">parsers/zap.py, parsers/burp.py</td><td>Read ZAP JSON and Burp XML into one finding schema</td><td>FR1, FR2</td></tr>
+  <tr><td class="mono">dedup.py</td><td>Merge duplicate findings with a documented key</td><td>FR3</td></tr>
+  <tr><td class="mono">register.py</td><td>SQLite register of findings, labels, runs, outputs and scores</td><td>FR4, FR7</td></tr>
+  <tr><td class="mono">prompts.py</td><td>Build the B and C prompts from one frozen template (v1.0)</td><td>FR5</td></tr>
+  <tr><td class="mono">llm.py</td><td>Client for the local llama.cpp / Ollama server; JSON output with one retry</td><td>FR5, NFR1</td></tr>
+  <tr><td class="mono">checker.py</td><td>Reject cited IDs that do not exist and quotations that are not exact</td><td>FR6</td></tr>
+  <tr><td class="mono">evaluate.py</td><td>Run conditions × repeats, log every setting, resume after a stop</td><td>FR7, NFR5</td></tr>
+  <tr><td class="mono">scoring.py</td><td>Blind export, re-score sample and import of manual scores</td><td>FR8</td></tr>
+  <tr><td class="mono">metrics.py, results.py</td><td>Accuracy, McNemar, Wilcoxon, bootstrap, kappa; SQ1–SQ4 tables</td><td>SQ1–SQ4</td></tr>
+  <tr><td class="mono">report.py</td><td>Per-finding triage report with verdict, evidence, check and fix</td><td>FR9</td></tr>
+  <tr><td class="mono">safety.py</td><td>Refuse non-lab targets and non-local model servers</td><td>NFR1, NFR2</td></tr>
+  <tr><td class="mono">categories.py, compare.py, accuracy.py</td><td>Category of each finding; scanner-to-scanner comparison; TP, FP, TN, FN and metrics against the frozen labels</td><td>Extension</td></tr>
+  <tr><td class="mono">embed.py, kb.py, rag.py</td><td>Attributed knowledge records, local search index, retrieval-assisted analysis (condition D)</td><td>Extension</td></tr>
+  <tr><td class="mono">levels.py, export.py</td><td>Five-level classification, code-written executive summary, Markdown, CSV and HTML downloads</td><td>Extension</td></tr>
+  <tr><td class="mono">scanguard.py, zapapi.py, scans.py</td><td>Dashboard scans of allowlisted lab targets through a local ZAP: DNS pinning, rate limits, stop, history, targets</td><td>Extension</td></tr>
+  <tr><td class="mono">categories.yaml, scancats.py, engines/, scanfindings.py, scanadvisor.py</td><td>Category map, scan profiles (Quick, Full, Specific, Custom, AI-Assisted), ZAP and built-in engines, unified findings, AI follow-up proposals</td><td>Extension</td></tr>
+  <tr><td class="mono">parsers/upload.py, uploads.py, migrate.py</td><td>Safe upload of ZAP and Burp reports, per-user storage, database migrations</td><td>Extension</td></tr>
+  <tr><td class="mono">web/</td><td>This dashboard: accounts, MFA, ownership, views and downloads</td><td>—</td></tr>
+</table></div>
+
+<h3>Command line</h3>
+<pre>triage import-zap lab/reports/&lt;scan&gt;.json     triage import-burp data/burp_manual.xml
+triage build-set                               triage label-sheet / freeze
+triage check-llm                               triage show-prompt &lt;finding-id&gt;
+triage evaluate --model qwen3.5-9b             triage export-blind / import-scores
+triage results --model qwen3.5-9b              triage report --model qwen3.5-9b
+triage kb-import / kb-build / kb-search        triage rag-analyse --model qwen3.5-9b
+python -m triage.web serve                     python -m triage.web add-user &lt;name&gt; [--admin]
+triage doctor                                  make setup / make start / make doctor</pre>
+
+<h2>Dashboard security</h2>
+<div class="tablewrap"><table>
+  <tr><th>Control</th><th>Implementation</th></tr>
+  <tr><td>Network exposure</td><td>Listens on 127.0.0.1 only; refuses to start on any other address; answers only to the host names 127.0.0.1 and localhost (blocks DNS-rebinding from a hostile web page)</td></tr>
+  <tr><td>Secrets</td><td>Kept outside the project in a file only you can read; MFA secrets encrypted in the database; never written to logs</td></tr>
+  <tr><td>Scan safety</td><td>Lab allowlist, private addresses only, DNS pinned for the whole scan, rate limits and quotas, one scan at a time, refused when free memory is too low</td></tr>
+  <tr><td>Accounts</td><td>Created only by an administrator; temporary password must be changed at first sign-in</td></tr>
+  <tr><td>Passwords</td><td>scrypt hashes; at least 12 characters; never stored or logged in clear</td></tr>
+  <tr><td>Multi-factor authentication</td><td>TOTP (RFC 6238) with any authenticator app; required for every account; codes cannot be replayed</td></tr>
+  <tr><td>Brute force</td><td>Account locked for 15 minutes after 5 failed passwords or codes</td></tr>
+  <tr><td>Sessions</td><td>Signed HttpOnly SameSite=Strict cookie; 30-minute idle and 8-hour absolute timeout; ended when the password, MFA or role changes</td></tr>
+  <tr><td>Forms</td><td>Anti-CSRF token on every form</td></tr>
+  <tr><td>Browser hardening</td><td>Strict Content-Security-Policy with no scripts, no framing, no caching</td></tr>
+  <tr><td>Model output</td><td>Shown as text; raw HTML in reports is disabled, so a model answer cannot inject markup</td></tr>
+  <tr><td>Experiment data</td><td>Register opened read-only; accounts, scans, uploads and knowledge kept in separate databases</td></tr>
+  <tr><td>Ownership</td><td>Users see only their own uploads and scans (404 for anyone else's); administrators see all. Users may start Quick scans of their own approved targets; attacking scans, target approval and AI follow-ups need an administrator</td></tr>
+  <tr><td>Scans</td><td>Allowlisted lab targets only, loopback or private addresses, pinned DNS, ZAP on this machine, one scan at a time, hourly limit, stop button</td></tr>
+  <tr><td>Uploads</td><td>Size and finding caps, XML with entities or external DTDs refused, content-based format detection, SHA-256 and audit entry</td></tr>
+  <tr><td>Accountability</td><td>Audit log of sign-ins, failures, lockouts, admin actions, scans, uploads and downloads</td></tr>
+</table></div>
+{% endblock %}
