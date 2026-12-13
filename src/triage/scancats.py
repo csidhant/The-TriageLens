@@ -10,6 +10,8 @@ Profiles (the key is stored on the scan job):
   specific:<cat>      one category: only its passive rules, active rules and built-in checks
   custom:<cat>,<cat>  several categories (2-8), same rule as specific
   ai                  quick, then the AI advisor proposes categories; each runs only after an admin approves
+  standard:<std>      every automated category a security standard maps to (standards.yaml), for example
+                      standard:owasp_top10_2025 or standard:pci_dss_4; the report groups findings by the standard
 
 Older jobs may carry the profile keys of the first build (passive, active, module:*); they are shown in
 history but cannot be started any more.
@@ -143,7 +145,7 @@ def by_builtin() -> dict[str, Category]:
 class Plan:
     """What a profile may run. `None` for a rule set means "ZAP's own full set"."""
     key: str
-    kind: str                                  # quick | full | specific | custom | ai
+    kind: str                                  # quick | full | specific | custom | ai | standard
     categories: tuple[str, ...] = ()
     spider: bool = True
     ajax_spider: bool = False
@@ -167,6 +169,16 @@ def plan(key: str) -> Plan:
     if key == "ai":
         return Plan(key, "ai", advisor=True)
     kind, _, rest = key.partition(":")
+    if kind == "standard":
+        from triage import standards
+        try:
+            std = standards.get(rest)
+        except standards.StandardError:
+            raise ValueError("unknown standard") from None
+        sel = [cats[n] for n in std.runnable_categories()]
+        uniq = lambda xs: tuple(dict.fromkeys(xs))  # noqa: E731
+        return Plan(key, "standard", tuple(c.key for c in sel), passive_rules=uniq(r for c in sel for r in c.zap_passive),
+                    active_rules=uniq(r for c in sel for r in c.zap_active), builtin=uniq(b for c in sel for b in c.builtin))
     if kind not in ("specific", "custom") or not rest:
         raise ValueError("unknown scan type")
     names = rest.split(",")
@@ -208,13 +220,19 @@ def profile_label(key: str) -> str:
         return "Full: spider, AJAX spider, passive rules, active scan and built-in checks (attack requests)"
     if p.kind == "ai":
         return "AI-Assisted: Quick, then the AI proposes categories; each runs only after approval"
+    if p.kind == "standard":
+        from triage import standards
+        return f"Standard: {standards.get(key.partition(':')[2]).label} ({len(p.categories)} categories, attack requests)"
     titles = ", ".join(cats[n].title for n in p.categories)
     return f"{'Specific' if p.kind == 'specific' else 'Custom'}: {titles}" + (" (attack requests)" if p.sends_attacks else " (no attack requests)")
 
 
 def startable_profiles() -> dict[str, str]:
     """Profile keys a person can pick in the form (custom is built from ticked categories)."""
+    from triage import standards
     out = {k: profile_label(k) for k in ("quick", "full", "ai")}
+    for k in standards.load():
+        out[f"standard:{k}"] = profile_label(f"standard:{k}")
     for k, c in load().items():
         if c.runnable:
             out[f"specific:{k}"] = profile_label(f"specific:{k}")

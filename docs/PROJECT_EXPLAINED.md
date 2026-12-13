@@ -104,7 +104,7 @@ automated test in `tests/test_moduleN.py` or the named test files.
 | # | Module | What it does | Acceptance evidence |
 |---|---|---|---|
 | 1 | Knowledge base and RAG | 876 records from 314 documents: MITRE CWE and CAPEC, OWASP WSTG v4.2, 24 OWASP Cheat Sheets, OWASP Top 10:2025, NVD (lab software), and 42 hand-checked summaries. Fetched once with a SHA-256 manifest, chunked, indexed offline (hashed TF-IDF), frozen at snapshot `af32cfcb…`. Every record has a source tag so lab-specific knowledge (Juice Shop, DVWA) can be excluded to avoid answer leakage | `test_kb_rag.py`, `test_kbsources.py`, `docs/KB_SOURCES.md` |
-| 2 | Scanning from the dashboard | Targets need an authorisation tick and approval; only lab origins can be approved. One scan at a time, quotas, cool-down, time limits, stop button. Scan guard: allowlist, private addresses only, DNS pinned for the whole job | `test_scans.py` (refusals of public and metadata addresses, DNS rebinding) |
+| 2 | Scanning from the dashboard | Targets need an authorisation tick and approval; only lab origins or addresses an admin put in the authorised scope (with a recorded authorisation) can be approved. One scan at a time, quotas, cool-down, time limits, stop button. Scan guard: allowlist, private addresses only, DNS pinned for the whole job | `test_scans.py` (refusals of public and metadata addresses, DNS rebinding) |
 | 3 | Targeted scans | 23 vulnerability categories in `categories.yaml`, mapped to real ZAP 2.17.0 rule IDs; profiles Quick, Full, Specific, Custom and AI-Assisted (the model proposes categories, an admin approves). ZAP plus built-in GET-only checks; one unified finding format | `test_engines.py`; live Specific-SQLi scan on DVWA ran only the six SQLi rules |
 | 4 | Import and comparison | ZAP JSON/XML and Burp XML uploads (untrusted, capped); one severity and confidence scale; weighted matching (CWE or category 0.4, endpoint 0.3, parameter 0.2, evidence 0.1; match at 0.7) | `test_module4.py` (10 ZAP + 10 Burp hand-built, buckets declared beforehand) |
 | 5 | AI analysis and five levels | Prompt `rag-2.0` asks separately whether the condition is present and whether exploitation is evidenced. **Classes are decided by code**: Confirmed, Likely, Potential, Needs Manual Verification, False Positive. Confirmed comes only from a deterministic verifier or a person. Three layers kept apart on screen: scanner evidence, AI interpretation ("AI, not verified"), manual verification | `test_module5.py` proves no code path writes Confirmed from model output |
@@ -306,7 +306,10 @@ The dashboard has:
 - a strict Content Security Policy with no JavaScript;
 - ownership checks on every record;
 - admin-only active scanning;
-- an SSRF-resistant scan guard (allowlist, private addresses only, DNS pinning);
+- an SSRF-resistant scan guard (allowlist or admin-authorised scope, private addresses unless explicitly marked public, DNS pinning);
+- authenticated scans (form, JSON, Basic or session header) with the secret encrypted, deleted after the scan and redacted from evidence;
+- standard-based scans and compliance views (OWASP Top 10, API Top 10, CWE Top 25, PCI DSS, NIST SP 800-53, ASVS, ISO 27001, WSTG), stated as mappings, not certifications;
+- PDF reports (executive, technical, compliance, retest), repeat scans, path exclusions and technology detection;
 - capped and entity-safe upload parsing;
 - CSV formula escaping;
 - secrets kept outside the project;

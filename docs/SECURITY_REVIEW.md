@@ -26,6 +26,7 @@ vulnerable), the Windows model server host, and the Kali operating system.
 | Network exposure | `docker ps` port bindings, Flask bind address, ZAP API address | Everything on 127.0.0.1 only |
 | Live checks | Real ZAP 2.17.0 daemon; dashboard built from the real secrets file on copies of the databases | Header key accepted, wrong key refused; sign-in, pages and audit log work |
 | Regression tests | `pytest` (383 tests); mutation checks on security fixes | All pass; removing a fix makes its test fail |
+| Third round (2026-12-13) | Manual review of the VAPT additions (authorised scope, scan logins, schedules, standards, PDF/CSV reports, technology detection) and of the new routes' guards; live scans on DVWA and Juice Shop; Bandit and pip-audit again over all of `src/` | Findings SR-13 to SR-17 (section 3b); Bandit 44 flags, 0 high, 0 exploitable; pip-audit: no known vulnerabilities; 410 tests pass |
 
 ## 2. Threat model
 
@@ -78,6 +79,29 @@ Also fixed while reviewing usability: a target typed without a scheme (`127.0.0.
 (`https://` for ports 443 and 8443) before the usual checks. The allowlist and address checks are unchanged, and
 `make zap-down` and the other stop targets now work without secrets loaded.
 
+## 3b. Findings fixed in the third round (2026-12-13)
+
+*Written by Claude Code (AI assistant). Scope: the features added on 2026-12-13, plus a fresh tool run over the
+whole package.*
+
+| ID | Severity | Finding | Fix | Test |
+|---|---|---|---|---|
+| SR-LIVE | High (found and fixed while building) | **A scan login's password reached the saved findings.** Live on DVWA, ZAP attached the login request (`username=admin&password=...`) to an alert as evidence, and it was written to `scan-N.findings.json`. | The secret (plain, URL-encoded, JSON-escaped) is removed from every findings field and from the saved ZAP report before anything is written. | `test_vapt_features.py::test_login_secret_never_reaches_findings_or_report_files` |
+| SR-13 | Medium | **Login state could stay inside ZAP after a crash.** A session-header login is a ZAP replacer rule holding the token in clear, and forced-user mode is a global switch. Both were removed after the job, but not if the dashboard died mid-scan; a new ZAP session clears neither. The next scan would then have carried the old token. | Before each job, the engine removes every `triagelens-*` replacer rule and switches forced-user mode off, and logs that it did. | `test_sr13_stale_login_state_is_removed_from_zap_before_a_job` |
+| SR-14 | Medium | **Repeat scans outlived their owner's rights.** A schedule kept starting scans after its owner was disabled, deleted or demoted from admin (who may then run Quick scans only). | Every run asks the users database first; a refusal pauses the schedule with the reason and writes an audit entry. | `test_sr14_schedule_pauses_when_the_owner_may_no_longer_scan`, `test_sr14_web_scheduler_checks_account_state` |
+| SR-15 | Low | **Redaction gaps.** Secrets shorter than 3 characters were never redacted, and an HTTP Basic login appears in evidence base64-encoded, which plain text matching missed. | The password field's value is redacted by name (`pw=…`, `"pw": "…"`) whatever its length; very short secrets are redacted as whole words; the base64 `user:password` form is redacted too. | `test_sr15_redaction_covers_short_secrets_fields_and_basic_auth` |
+| SR-16 | Low (availability) | **Regex backtracking in technology detection.** Three `<meta … generator …>` patterns used unbounded `[^>]+` twice; a hostile page took about 2 s per pattern per response, so a target could stall a scan by minutes. | Quantifiers bounded to 200 characters (0.0 s on the same input). | `test_sr16_technology_patterns_stay_fast_on_hostile_markup` |
+| SR-17 | Low (information disclosure) | **Internal addresses shown to every user.** The Scans page listed the authorised scope (internal IPs added by admins) to non-admin users. | Shown to administrators only; users still see the lab allowlist. | `test_sr17_scope_addresses_are_shown_to_admins_only` |
+
+Confirmed in place for the new features: the authorised scope needs a written authorisation, a confirmation tick
+and an admin, is audited, refuses metadata, multicast and reserved addresses always and public ones unless
+marked; every job re-checks scope and pins DNS. New id routes (`/scans/<id>/compliance`, `/schedules/<id>`)
+call `require_owner_or_admin`; scope routes are admin-only; retest loads both scans through the ownership
+check. Login URLs must be on the target origin; a header rule matches only the target origin. The secret is
+Fernet-encrypted (HKDF from `TRIAGE_TOTP_KEY`), deleted when the job ends and at restart, and never rendered,
+logged or audited. PDFs escape `( ) \` in every string; CSV downloads use the formula guard; filenames in
+downloads are built from numbers and checked standard keys only.
+
 ## 4. Controls confirmed in place
 
 | Area | Control | Where | Evidence |
@@ -109,14 +133,14 @@ Also fixed while reviewing usability: a target typed without a scheme (`127.0.0.
 
 | Bandit check | Count | Decision |
 |---|---|---|
-| B608 SQL built from strings | 10 | Only fixed column names (from code) are joined; all values are `?` parameters. Not exploitable. |
+| B608 SQL built from strings | 11 | Only fixed column names (from code) are joined; all values are `?` parameters. Not exploitable. |
 | B314/B405 XML parsing | 8 | Upload path now has the full-document expat guard (SR-01). The other parsers read pinned, hash-checked source files (CWE, CAPEC, Benchmark) or the researcher's own Burp export via the CLI. |
 | B310 `urlopen` scheme | 6 | URLs come from code or are validated first: ZAP must be loopback, the model URL must pass the local-only check, knowledge sources are pinned https URLs. |
 | B324 SHA-1 | 3 | Used to build stable finding IDs, not for security. Now marked `usedforsecurity=False` (same digests, so the frozen study's IDs are unchanged); Bandit no longer reports any high-severity issue, and CI fails if one appears. |
 | B323 unverified TLS context | 2 | The built-in checks talk only to pinned lab addresses, whose certificates are self-signed (Benchmark). Needed to test the lab; never used for other hosts. |
 | B311 `random` | 5 | Seeded sampling for reproducible statistics and subsets, not secrets. |
 | B704 `Markup` | 2 | See "Output escaping" above. |
-| B110 `try/except/pass` | 4 | Logging and best-effort cleanup that must not break a request or a run. |
+| B110 `try/except/pass` | 5 | Logging and best-effort cleanup that must not break a request or a run. |
 | B404/B603/B607 subprocess (second round) | 3 | `doctor.py` runs the fixed command `docker info` with no shell, no user input and a timeout, to report whether Docker is running. |
 
 ## 6. Residual risks (accepted, with reasons)
@@ -130,6 +154,8 @@ Also fixed while reviewing usability: a target typed without a scheme (`127.0.0.
 | R-05 | If the secrets file is lost, MFA secrets cannot be decrypted. | Safe failure: users re-enrol MFA (admin Reset MFA). | Keep a private backup of `~/.config/triagelens/secrets.env` (mode 600, outside the repository). |
 | R-06 | No rate limit on pages other than sign-in and scans. | Loopback-only, small number of trusted users. | Add a limiter if the dashboard is ever shared. |
 | R-07 | One administrator can approve and run everything (no two-person rule). | Single-researcher project. | Add approvals by a second admin for active scans if needed. |
+| R-08 | During a login scan, ZAP itself holds the credentials (in its context, and the login request in its session history inside the container). | ZAP is loopback-only in its own container; contexts and users are removed after the job and the next job starts a new session. | Restart the ZAP container after scanning a sensitive system; use a dedicated test account, never a real person's. |
+| R-09 | A scan of an authorised-scope address is only as legitimate as the authorisation the admin recorded; the tool cannot verify it. | The record, the tick and the audit entry make the decision deliberate and traceable. | Keep the written permission (with its reference) outside the tool. |
 
 ## 7. Publishing to GitHub
 
@@ -145,7 +171,7 @@ Also fixed while reviewing usability: a target typed without a scheme (`127.0.0.
 
 ```bash
 . .venv/bin/activate
-python -m pytest -q                       # 383 tests
+python -m pytest -q                       # 410 tests
 triage doctor                             # configuration, secrets file mode, frozen hashes, services
 python -m pip install bandit pip-audit    # once
 python -m bandit -q -r src                # triage the flags against section 5

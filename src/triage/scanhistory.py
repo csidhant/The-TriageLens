@@ -148,3 +148,20 @@ def previous(conn: sqlite3.Connection, job, owner: str | None):
            + (" AND username = ?" if owner is not None else "") + " ORDER BY id DESC LIMIT 1")
     args = [job["origin"], job["id"]] + ([owner] if owner is not None else [])
     return conn.execute(sql, args).fetchone()
+
+
+def trend(conn: sqlite3.Connection, origin: str, owner: str | None, limit: int = 12) -> list[dict]:
+    """Finished scans of one target, oldest first, with findings per severity (for the trend chart)."""
+    import json
+    sql = ("SELECT id, created_at, profile, alerts, risk_json FROM scan_jobs WHERE origin = ? AND report_path IS NOT NULL"
+           + (" AND username = ?" if owner is not None else "") + " ORDER BY id DESC LIMIT ?")
+    rows = conn.execute(sql, [origin] + ([owner] if owner is not None else []) + [limit]).fetchall()
+    out = []
+    for r in reversed(rows):
+        risk = json.loads(r["risk_json"] or "{}")
+        sev = {s: 0 for s in SEVERITIES}
+        for k, v in risk.items():
+            s = normalise.severity(k) or "Info"
+            sev[s] = sev.get(s, 0) + int(v)
+        out.append({"id": r["id"], "day": r["created_at"][:10], "profile": r["profile"], "total": r["alerts"], "severity": sev})
+    return out

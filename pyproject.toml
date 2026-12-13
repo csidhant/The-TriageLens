@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "triage"
-version = "0.1.0"
+version = "0.2.0"
 description = "TriageLens: evidence-grounded triage of web scanner findings with a local LLM (UFCE8A-30-3)"
 requires-python = ">=3.11"
 license = "MIT"

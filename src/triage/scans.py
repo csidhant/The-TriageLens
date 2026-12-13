@@ -13,7 +13,11 @@ Controls (all enforced here, not in the page):
   * every start, stop, refusal and finish is written to the dashboard audit log by the caller
   * profiles and categories come from scancats (categories.yaml); engines from triage.engines
   * targets: lab origins are approved automatically; others stay pending and cannot be approved
-    while off the allowlist. Viewers may start passive scans of their own approved targets only.
+    while out of scope. Viewers may start passive scans of their own approved targets only.
+  * scope: the lab allowlist plus the authorised scope an administrator records (who authorised it and
+    why); public internet addresses only when the administrator marked the entry as public
+  * logins (scanauth): secret part encrypted, deleted when the job ends, never logged
+  * schedules: repeat scans of an approved target, created through the same checks as a manual scan
 """
 
 from __future__ import annotations
@@ -26,7 +30,9 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from triage import findingtriage, migrate, scanadvisor, scancats, scanfindings, scanguard, sysinfo
+import re
+
+from triage import findingtriage, migrate, scanadvisor, scanauth, scancats, scanfindings, scanguard, sysinfo, techdetect
 from triage.safety import SafetyError
 
 DEFAULT_DB = "data/scans.db"
@@ -144,11 +150,87 @@ def _set(conn: sqlite3.Connection, job_id: int, **kw) -> None:
 
 
 def recover(conn: sqlite3.Connection) -> int:
-    """Jobs left running by a crash or restart cannot be resumed: mark them failed."""
+    """Jobs left running by a crash or restart cannot be resumed: mark them failed (and drop their logins)."""
     cur = conn.execute("UPDATE scan_jobs SET state='failed', error='interrupted: the dashboard restarted', finished_at=? "
                        "WHERE state IN ('queued','running','stopping')", (_now(),))
+    conn.execute("DELETE FROM scan_credentials WHERE kind = 'job'")
     conn.commit()
     return cur.rowcount
+
+
+# ---- authorised scope (beyond the lab allowlist) -------------------------------------------------
+#
+# An administrator may add an origin they own or are authorised to test: their own VM, another lab
+# machine, an address on 192.168.x.x. Each entry records who added it and the authorisation they
+# relied on. A public internet address needs the extra allow_public mark. Revoking an entry keeps the
+# row (for the audit trail) and stops new scans at once; create_job checks the scope on every job.
+
+
+def load_scope(conn: sqlite3.Connection) -> scanguard.Scope:
+    rows = conn.execute("SELECT origin, allow_public FROM authorised_scope WHERE active = 1").fetchall()
+    keys = {scanguard.host_port_key(r["origin"]): bool(r["allow_public"]) for r in rows}
+    return scanguard.Scope(frozenset(keys), frozenset(k for k, pub in keys.items() if pub))
+
+
+def add_scope(conn: sqlite3.Connection, url: str, admin: str, authorisation: str, allow_public: bool) -> int:
+    try:
+        origin = scanguard.parse_origin(url)
+    except SafetyError as exc:
+        raise ScanRefused(str(exc)) from None
+    authorisation = " ".join((authorisation or "").split())[:500]
+    if len(authorisation) < 5:
+        raise ScanRefused("say who authorised testing this address (for example: my own VM, or the written permission "
+                          "and its reference)")
+    if scanguard.is_lab(origin):
+        raise ScanRefused(f"{origin} is already on the lab allowlist")
+    if conn.execute("SELECT 1 FROM authorised_scope WHERE origin = ? AND active = 1", (origin,)).fetchone():
+        raise ScanRefused(f"{origin} is already in the authorised scope")
+    host, port = scanguard._host_port(origin)  # noqa: SLF001
+    try:
+        addrs = scanguard.resolve(host, port)
+        scanguard.check_addresses(addrs, host, allow_public)
+    except SafetyError as exc:
+        hint = "" if allow_public else " If it is a public address you are authorised to test, tick the public-address box."
+        raise ScanRefused(f"{exc}.{hint}") from None
+    cur = conn.execute("INSERT INTO authorised_scope (origin, added_by, added_at, authorisation, allow_public) "
+                       "VALUES (?, ?, ?, ?, ?)", (origin, admin, _now(), authorisation, int(bool(allow_public))))
+    conn.commit()
+    return cur.lastrowid
+
+
+def revoke_scope(conn: sqlite3.Connection, scope_id: int, admin: str) -> str:
+    row = conn.execute("SELECT * FROM authorised_scope WHERE id = ? AND active = 1", (scope_id,)).fetchone()
+    if row is None:
+        raise ScanRefused("no such active scope entry")
+    conn.execute("UPDATE authorised_scope SET active = 0, revoked_by = ?, revoked_at = ? WHERE id = ?", (admin, _now(), scope_id))
+    conn.execute("UPDATE scan_schedules SET enabled = 0, last_message = 'paused: its address was removed from the scope' "
+                 "WHERE target_id IN (SELECT id FROM scan_targets WHERE origin = ?)", (row["origin"],))
+    conn.commit()
+    return row["origin"]
+
+
+def scope_rows(conn: sqlite3.Connection) -> list[sqlite3.Row]:
+    return conn.execute("SELECT * FROM authorised_scope ORDER BY active DESC, id DESC").fetchall()
+
+
+_PATH = re.compile(r"^/[A-Za-z0-9._~!$&'()*+,;=:@%/\-]{0,199}$")
+
+
+def parse_excludes(text: str) -> tuple[str, ...]:
+    """Paths (one per line or comma-separated) the scan must not visit, such as /admin or /checkout."""
+    out = []
+    for part in re.split(r"[\n,]+", text or ""):
+        part = part.strip()
+        if not part:
+            continue
+        if not part.startswith("/"):
+            part = "/" + part
+        if not _PATH.match(part):
+            raise ScanRefused(f"excluded path {part[:40]!r}: give a path such as /admin, without spaces or a query")
+        out.append(part)
+    if len(out) > 10:
+        raise ScanRefused("at most 10 excluded paths")
+    return tuple(dict.fromkeys(out))
 
 
 # ---- targets ------------------------------------------------------------------------------------
@@ -169,12 +251,13 @@ def request_target(conn: sqlite3.Connection, owner: str, url: str, description: 
     old = conn.execute("SELECT id FROM scan_targets WHERE owner = ? AND origin = ?", (owner, origin)).fetchone()
     if old:
         return old[0]
-    lab = scanguard.is_lab(origin)
+    lab = scanguard.in_scope_list(origin, load_scope(conn))
+    auto = scanguard.is_lab(origin)
     now = _now()
     cur = conn.execute("INSERT INTO scan_targets (created_at, owner, origin, description, is_lab, status, decided_by, decided_at) "
                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                       (now, owner, origin, description, int(lab), "approved" if lab else "pending",
-                        ALLOWLIST_DECIDER if lab else None, now if lab else None))
+                       (now, owner, origin, description, int(lab), "approved" if auto else "pending",
+                        ALLOWLIST_DECIDER if auto else None, now if auto else None))
     conn.commit()
     return cur.lastrowid
 
@@ -196,15 +279,17 @@ def targets(conn: sqlite3.Connection, owner: str | None = None, status: str | No
 
 
 def decide_target(conn: sqlite3.Connection, target_id: int, admin: str, approve: bool) -> str:
-    """Approve or reject a target. Approval is refused unless the origin is on the lab allowlist now."""
+    """Approve or reject a target. Approval is refused unless the origin is in scope now (allowlist or authorised)."""
     row = target(conn, target_id)
     if row is None:
         raise ScanRefused("no such target")
-    if approve and not scanguard.is_lab(row["origin"]):
-        raise ScanRefused(f"{row['origin']} is not on the lab allowlist, so it cannot be approved for scanning")
+    in_scope = scanguard.in_scope_list(row["origin"], load_scope(conn))
+    if approve and not in_scope:
+        raise ScanRefused(f"{row['origin']} is not on the lab allowlist or in the authorised scope, so it cannot be "
+                          "approved for scanning; add it to the authorised scope first")
     status = "approved" if approve else "rejected"
     conn.execute("UPDATE scan_targets SET status = ?, is_lab = ?, decided_by = ?, decided_at = ? WHERE id = ?",
-                 (status, int(scanguard.is_lab(row["origin"])), admin, _now(), target_id))
+                 (status, int(in_scope), admin, _now(), target_id))
     conn.commit()
     return status
 
@@ -223,19 +308,25 @@ def check_memory(the_plan: "scancats.Plan", limits: Limits, free_mb=None) -> Non
 def create_job(conn: sqlite3.Connection, username: str, url: str, profile: str, confirmed: bool,
                limits: Limits = Limits(), resolver=scanguard.resolve, now: datetime | None = None,
                target_id: int | None = None, parent_job_id: int | None = None,
-               free_mb=None) -> int:
-    """Validate everything and insert a queued job. Raises ScanRefused with a readable reason."""
+               free_mb=None, cred: "scanauth.Credential | None" = None, excludes: tuple[str, ...] = (),
+               schedule_id: int | None = None, cred_from: tuple[str, int] | None = None) -> int:
+    """Validate everything and insert a queued job. Raises ScanRefused with a readable reason.
+
+    `cred` is a login to use (stored encrypted for the job); `cred_from` copies a stored one (a schedule's)."""
     try:
         the_plan = scancats.plan(profile)
     except ValueError as exc:
         raise ScanRefused(str(exc)) from None
     check_memory(the_plan, limits, free_mb)
     if not confirmed:
-        raise ScanRefused("tick the box to confirm this is a lab target you are authorised to scan")
+        raise ScanRefused("tick the box to confirm this is a target you own or are authorised to scan")
+    scope = load_scope(conn)
     try:
-        origin, addrs = scanguard.check_target(url, resolver)
+        origin, addrs = scanguard.check_target(url, resolver, scope)
     except SafetyError as exc:
         raise ScanRefused(str(exc)) from None
+    if cred is not None and cred.method in ("form", "json") and not scanguard.in_scope(cred.config["login_url"], origin):
+        raise ScanRefused("the login URL must be on the scan target's own address")
     now = now or datetime.now(timezone.utc)
     if conn.execute("SELECT 1 FROM scan_jobs WHERE state IN ('queued','running','stopping')").fetchone():
         raise ScanRefused("another scan is already running; wait for it to finish or stop it")
@@ -252,13 +343,25 @@ def create_job(conn: sqlite3.Connection, username: str, url: str, profile: str, 
         wait = limits.cooldown_s - (now - datetime.fromisoformat(last[0])).total_seconds()
         if wait > 0:
             raise ScanRefused(f"cool-down: wait {int(wait) + 1} more seconds before the next scan")
-    cur = conn.execute("INSERT INTO scan_jobs (created_at, username, origin, profile, state, pinned, target_id, parent_job_id) "
-                       "VALUES (?, ?, ?, ?, 'queued', ?, ?, ?)",
+    options = {"public": scanguard.allows_public(origin, scope), "in_scope_by": "lab allowlist" if scanguard.is_lab(origin)
+               else "authorised scope", "excludes": list(excludes), "login": None}
+    cur = conn.execute("INSERT INTO scan_jobs (created_at, username, origin, profile, state, pinned, target_id, parent_job_id, "
+                       "options_json, schedule_id) VALUES (?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?)",
                        (now.isoformat(timespec="seconds"), username, origin, profile, json.dumps(sorted(addrs)), target_id,
-                        parent_job_id))
+                        parent_job_id, json.dumps(options), schedule_id))
+    jid = cur.lastrowid
     conn.commit()
-    event(conn, cur.lastrowid, f"queued {profile} scan of {origin} by {username}")
-    return cur.lastrowid
+    if cred is not None:
+        scanauth.save(conn, "job", jid, cred)
+    elif cred_from is not None:
+        scanauth.copy(conn, cred_from, ("job", jid))
+    info = scanauth.public_info(conn, "job", jid)
+    if info is not None:
+        options["login"] = {k: v for k, v in info.items()}
+        _set(conn, jid, options_json=json.dumps(options))
+    event(conn, jid, f"queued {profile} scan of {origin} by {username}" + (" with a login" if info else "")
+          + (f"; excluded paths {', '.join(excludes)}" if excludes else ""))
+    return jid
 
 
 def request_stop(conn: sqlite3.Connection, job_id: int) -> bool:
@@ -325,6 +428,25 @@ def filter_report(data: dict, origin: str) -> tuple[dict, int]:
     return data, dropped
 
 
+def _excluded(url: str, origin: str, excludes: tuple[str, ...]) -> bool:
+    base = origin.rstrip("/")
+    return any(url.startswith(base + p) for p in excludes)
+
+
+def _redact_finding(f, cred):
+    import dataclasses
+    return dataclasses.replace(f, **{k: cred.redact_obj(v) for k, v in dataclasses.asdict(f).items()
+                                     if isinstance(v, (str, list, dict))})
+
+
+def _redacted(conn, job_id, exc) -> str:
+    try:
+        cred = scanauth.load(conn, "job", job_id)
+    except Exception:  # noqa: BLE001
+        cred = None
+    return cred.redact(exc) if cred else str(exc)
+
+
 def _risk(findings) -> dict[str, int]:
     out: dict[str, int] = {}
     for f in findings:
@@ -346,6 +468,9 @@ def execute(conn: sqlite3.Connection, job_id: int, zap, out_dir: str | Path = "d
 
     j = job(conn, job_id)
     origin, pinned = j["origin"], frozenset(json.loads(j["pinned"]))
+    opts = json.loads(j["options_json"] or "{}")
+    public = bool(opts.get("public"))
+    excludes = tuple(opts.get("excludes") or ())
     final = "done"
     open_handles = []
     findings: list[scanfindings.ScanFinding] = []
@@ -387,31 +512,47 @@ def execute(conn: sqlite3.Connection, job_id: int, zap, out_dir: str | Path = "d
         plan = scancats.plan(j["profile"])
         _set(conn, job_id, state="running", started_at=_now(), phase="starting", progress=1)
         event(conn, job_id, f"profile {j['profile']}: {scancats.profile_label(j['profile'])}")
-        target = Target(origin, pinned, lambda: scanguard.recheck(origin, pinned, resolver))
+        target = Target(origin, pinned, lambda: scanguard.recheck(origin, pinned, resolver, public))
         target.recheck()
+        if opts.get("in_scope_by") == "authorised scope":
+            event(conn, job_id, "target is in the administrator's authorised scope" + (" (public address)" if public else ""))
+        cred = scanauth.load(conn, "job", job_id)
 
-        zeng = ZapEngine(zap, limits, clock)
+        zeng = ZapEngine(zap, limits, clock, auth=cred, excludes=excludes)
         zh = zeng.start(target, plan)
         open_handles.append((zeng, zh))
         drain(zeng, zh)
         early = drive(zeng, zh, 2, 80 if plan.builtin else 95)
-        seeds = zeng.discovered_urls(zh)
+        seeds = [u for u in zeng.discovered_urls(zh) if not _excluded(u, origin, excludes)]
         findings += zeng.results(zh)
+        stored = zeng.stored_responses(zh)
         drain(zeng, zh)
 
+        responses = []
+        beng = builtin or BuiltinEngine()
         if plan.builtin and not early:
-            beng = builtin or BuiltinEngine()
             target.recheck()
             bh = beng.start(target, plan, seeds)
             open_handles.append((beng, bh))
             drain(beng, bh)
             early = drive(beng, bh, 80, 95)
             findings += beng.results(bh)
+            responses = list(bh.state.get("responses", []))
         if early:
             final = "stopped"
+        else:
+            tech = techdetect.detect(list(responses) + stored)
+            _set(conn, job_id, tech_json=json.dumps(tech))
+            if tech:
+                event(conn, job_id, "technologies seen: " + ", ".join(t["name"] + (f" {t['version']}" if t["version"] else "")
+                                                                       for t in tech))
 
         _set(conn, job_id, phase="Saving report", progress=96)
         data, dropped = filter_report(zap.report(), origin)
+        if cred is not None:
+            # ZAP may attach the login request itself to an alert: the secret must not reach a file or a report.
+            data = cred.redact_obj(data)
+            findings = [_redact_finding(f, cred) for f in findings]
         Path(out_dir).mkdir(parents=True, exist_ok=True)
         path = Path(out_dir) / f"scan-{job_id}.json"
         path.write_text(json.dumps(data), encoding="utf-8")
@@ -438,16 +579,130 @@ def execute(conn: sqlite3.Connection, job_id: int, zap, out_dir: str | Path = "d
         event(conn, job_id, f"refused: {exc}")
     except Exception as exc:  # noqa: BLE001 - a scan must always end in a recorded state
         final = "failed"
-        _set(conn, job_id, error=f"{type(exc).__name__}: {str(exc)[:300]}")
-        event(conn, job_id, f"failed: {exc}")
+        msg = _redacted(conn, job_id, exc)
+        _set(conn, job_id, error=f"{type(exc).__name__}: {msg[:300]}")
+        event(conn, job_id, f"failed: {msg}")
     for eng, h in reversed(open_handles):   # always put the engines back as we found them
         try:
             eng.close(h)
         except Exception as exc:  # noqa: BLE001
-            event(conn, job_id, f"could not restore {eng.name} settings: {exc}")
+            event(conn, job_id, f"could not restore {eng.name} settings: {_redacted(conn, job_id, exc)}")
+    scanauth.delete(conn, "job", job_id)     # the login is only kept while the job runs
     _set(conn, job_id, state=final, finished_at=_now(), progress=100 if final != "failed" else job(conn, job_id)["progress"],
          phase="")
     event(conn, job_id, f"scan {final}")
+
+
+# ---- schedules (repeat scans) ---------------------------------------------------------------------
+#
+# A schedule repeats a scan of one approved target. It is created with the same confirmation and checks as a
+# manual scan, and every run goes through create_job again (scope, DNS pinning, quotas, one scan at a time).
+# A run that is refused (another scan running, quota, cool-down) is retried at the next check; a refusal
+# for any other reason (target no longer approved or in scope) pauses the schedule.
+
+EVERY = {"daily": timedelta(days=1), "weekly": timedelta(days=7), "monthly": timedelta(days=30)}
+RETRYABLE = ("another scan is already running", "limit reached", "daily quota", "cool-down", "not enough free memory")
+
+
+def add_schedule(conn: sqlite3.Connection, owner: str, target_id: int, profile: str, every: str, first_run: datetime,
+                 cred: "scanauth.Credential | None" = None, excludes: tuple[str, ...] = ()) -> int:
+    if every not in EVERY:
+        raise ScanRefused("repeat must be daily, weekly or monthly")
+    t = target(conn, target_id)
+    if t is None or t["status"] != "approved":
+        raise ScanRefused("schedules need an approved target")
+    try:
+        scancats.plan(profile)
+    except ValueError as exc:
+        raise ScanRefused(str(exc)) from None
+    cur = conn.execute("INSERT INTO scan_schedules (owner, target_id, profile, every, next_run, created_at, options_json) "
+                       "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                       (owner, target_id, profile, every, first_run.astimezone(timezone.utc).isoformat(timespec="seconds"),
+                        _now(), json.dumps({"excludes": list(excludes)})))
+    sid = cur.lastrowid
+    conn.commit()
+    if cred is not None:
+        scanauth.save(conn, "schedule", sid, cred)
+    return sid
+
+
+def schedule(conn: sqlite3.Connection, sid: int):
+    return conn.execute("SELECT * FROM scan_schedules WHERE id = ?", (sid,)).fetchone()
+
+
+def schedules(conn: sqlite3.Connection, owner: str | None = None) -> list[sqlite3.Row]:
+    sql = ("SELECT s.*, t.origin FROM scan_schedules s JOIN scan_targets t ON t.id = s.target_id"
+           + (" WHERE s.owner = ?" if owner else "") + " ORDER BY s.id DESC")
+    return conn.execute(sql, (owner,) if owner else ()).fetchall()
+
+
+def delete_schedule(conn: sqlite3.Connection, sid: int) -> None:
+    conn.execute("DELETE FROM scan_schedules WHERE id = ?", (sid,))
+    scanauth.delete(conn, "schedule", sid)
+    conn.commit()
+
+
+def set_schedule_enabled(conn: sqlite3.Connection, sid: int, enabled: bool) -> None:
+    conn.execute("UPDATE scan_schedules SET enabled = ?, last_message = ? WHERE id = ?",
+                 (int(enabled), "resumed" if enabled else "paused by a person", sid))
+    conn.commit()
+
+
+def run_due(conn: sqlite3.Connection, start, limits_fn, now: datetime | None = None, resolver=scanguard.resolve,
+            audit=None, may_run=None) -> list[int]:
+    """Start every enabled schedule whose time has come. `start(job_id, limits)` runs a created job.
+
+    `may_run(owner, profile)` returns "" when the owner may still start this scan, else the reason (SR-14: the
+    account may have been disabled, deleted or demoted since the schedule was made); the schedule then pauses.
+    Returns the job ids started. At most one job starts per call (only one scan may run at a time)."""
+    now = now or datetime.now(timezone.utc)
+    started = []
+    due = conn.execute("SELECT * FROM scan_schedules WHERE enabled = 1 AND next_run <= ? ORDER BY next_run",
+                       (now.isoformat(timespec="seconds"),)).fetchall()
+    for s in due:
+        t = target(conn, s["target_id"])
+        opts = json.loads(s["options_json"] or "{}")
+        if t is None or t["status"] != "approved":
+            conn.execute("UPDATE scan_schedules SET enabled = 0, last_message = ? WHERE id = ?",
+                         ("paused: the target is no longer approved", s["id"]))
+            conn.commit()
+            continue
+        why = may_run(s["owner"], s["profile"]) if may_run else ""
+        if why:
+            conn.execute("UPDATE scan_schedules SET enabled = 0, last_message = ? WHERE id = ?", (f"paused: {why}"[:300], s["id"]))
+            conn.commit()
+            if audit:
+                audit("scan_refused", s["owner"], f"schedule #{s['id']} paused: {why}"[:300])
+            continue
+        limits = limits_fn()
+        has_cred = conn.execute("SELECT 1 FROM scan_credentials WHERE kind = 'schedule' AND ref_id = ?", (s["id"],)).fetchone()
+        try:
+            jid = create_job(conn, s["owner"], t["origin"], s["profile"], True, limits, resolver=resolver, now=now,
+                             target_id=t["id"], excludes=tuple(opts.get("excludes") or ()), schedule_id=s["id"],
+                             cred_from=("schedule", s["id"]) if has_cred else None)
+        except ScanRefused as exc:
+            msg = str(exc)
+            if any(m in msg for m in RETRYABLE):
+                conn.execute("UPDATE scan_schedules SET last_message = ? WHERE id = ?", (f"waiting: {msg}"[:300], s["id"]))
+            else:
+                conn.execute("UPDATE scan_schedules SET enabled = 0, last_message = ? WHERE id = ?", (f"paused: {msg}"[:300], s["id"]))
+            conn.commit()
+            if audit:
+                audit("scan_refused", s["owner"], f"schedule #{s['id']} :: {msg}"[:300])
+            continue
+        nxt = datetime.fromisoformat(s["next_run"])
+        while nxt <= now:
+            nxt += EVERY[s["every"]]
+        conn.execute("UPDATE scan_schedules SET next_run = ?, last_job_id = ?, last_message = ? WHERE id = ?",
+                     (nxt.isoformat(timespec="seconds"), jid, f"started scan {jid}", s["id"]))
+        conn.commit()
+        event(conn, jid, f"started by schedule #{s['id']} ({s['every']})")
+        if audit:
+            audit("scan_start", s["owner"], f"job {jid} {s['profile']} {t['origin']} (schedule #{s['id']})")
+        start(jid, limits)
+        started.append(jid)
+        break
+    return started
 
 
 class Manager:

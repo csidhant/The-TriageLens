@@ -481,3 +481,13 @@ svg text.on-bar { fill: #ffffff; font-weight: 700; }
 /* 12. Confidence intervals and AI-safety warnings */
 svg .ci-band { fill: var(--ink); opacity: .55; }
 .kpi .ci { font-variant-numeric: tabular-nums; margin-top: 2px; }
+
+/* ===== Scan options: login, exclusions, schedules (scans.html) ===================================== */
+fieldset { border: 1px solid var(--line, #ddd); border-radius: 6px; padding: 8px 12px 12px; margin: 10px 0; }
+fieldset legend { padding: 0 6px; color: var(--muted); }
+.row > .wide { flex: 1 1 320px; }
+.row > .wide input { width: 100%; }
+.state-issues-found { color: #cc2626; font-weight: 600; }
+.state-no-issues-found { color: #2e8c4d; font-weight: 600; }
+.state-not-tested { color: var(--muted); }
+.state-manual-testing { color: #c27012; font-weight: 600; }

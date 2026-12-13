@@ -33,7 +33,7 @@ def test_every_database_has_contiguous_numbered_sql_files():
         assert [s.number for s in steps] == list(range(1, len(steps) + 1))
         for s in steps:
             assert re.fullmatch(r"[0-9a-f]{64}", s.sha256) and all(";" not in st[-1:] for st in s.statements)
-    assert len(migrate.load("scans")) == len(scans.MIGRATIONS) == 6
+    assert len(migrate.load("scans")) == len(scans.MIGRATIONS) == 7
 
 
 def test_split_keeps_trigger_bodies_and_drops_comments():

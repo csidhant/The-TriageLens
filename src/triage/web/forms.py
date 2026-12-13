@@ -160,9 +160,31 @@ class ScanStart(Form):
                          StringConstraints(max_length=9, pattern=r"^\d*$")] = ""
     target: Text(300) = ""
     confirm: Text(5) = ""
+    # login (scanauth checks the meaning; secrets are refused with 400 when too long, never cut)
+    login_method: Choice(("none", "form", "json", "basic", "header"), "none") = "none"
+    login_url: Text(300) = ""
+    username_field: Text(60) = ""
+    password_field: Text(60) = ""
+    login_username: Text(200) = ""
+    login_password: Strict(500) = ""
+    logged_in: Text(200) = ""
+    logged_out: Text(200) = ""
+    csrf_field: Text(60) = ""
+    extra_fields: Text(1200) = ""
+    header_name: Text(60) = ""
+    header_value: Strict(4000) = ""
+    excludes: Text(2200) = ""
+    repeat: Choice(("none", "daily", "weekly", "monthly"), "none") = "none"
+    first_run: Text(16) = ""
 
     def chosen_categories(self) -> list[str]:
         return self.categories[:20]
+
+    def login_kwargs(self) -> dict:
+        return {"login_url": self.login_url, "username_field": self.username_field, "password_field": self.password_field,
+                "username": self.login_username, "password": self.login_password, "logged_in": self.logged_in,
+                "logged_out": self.logged_out, "csrf_field": self.csrf_field, "header_name": self.header_name,
+                "header_value": self.header_value, "extra_fields": self.extra_fields}
 
 
 class ScanAnalyse(Form):
@@ -175,7 +197,29 @@ class Verify(Form):
 
 
 class ReportQuery(Form):
-    fmt: Choice(("md", "html", "json", "sarif"), "md") = "md"
+    fmt: Choice(("md", "html", "json", "sarif", "pdf", "exec_pdf", "csv"), "md") = "md"
+
+
+class ComplianceQuery(Form):
+    std: Text(60) = ""
+    fmt: Choice(("html", "pdf", "csv", "json"), "html") = "html"
+
+
+class RetestQuery(Form):
+    a: Text(30) = ""
+    b: Text(30) = ""
+    fmt: Choice(("pdf", "csv", "json"), "pdf") = "pdf"
+
+
+class ScopeNew(Form):
+    origin: Text(300) = ""
+    authorisation: Text(500) = ""
+    allow_public: Text(5) = ""
+    confirm: Text(5) = ""
+
+
+class ScheduleAction(Form):
+    action: Choice(("pause", "resume", "delete"), "") = ""
 
 
 class Decide(Form):

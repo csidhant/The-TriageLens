@@ -371,14 +371,46 @@ use that path for the frozen dataset.
 Users can start passive scans of their own approved targets (request one on
 the Targets page; lab addresses are approved at once) and review only their own
 scan history. Users may run Quick scans only; the other profiles are
-admin-only. The Scans page offers five profiles:
+admin-only. The Scans page offers six kinds of profile:
 
 - Quick: spider, passive rules and the built-in GET checks (no attack requests);
 - Full: adds the AJAX spider and ZAP's active scan;
 - Specific: one category from categories.yaml (for example SQL injection);
 - Custom: 2 to 8 ticked categories;
 - AI-Assisted: Quick, then the local model proposes categories, and each runs
-  only after an administrator approves it.
+  only after an administrator approves it;
+- Standard / compliance: OWASP Top 10 2025 and 2021, OWASP API Top 10 2023,
+  CWE Top 25 2024, PCI DSS 4.0.1, NIST SP 800-53 Rev. 5, OWASP ASVS 4.0.3,
+  ISO/IEC 27001:2022 Annex A or OWASP WSTG 4.2. It runs every automated check
+  the standard's items map to (`src/triage/standards.yaml`).
+
+Options on the same form (2026-12-13):
+
+- **Login** (if the site needs one): HTML login form (with the anti-CSRF field
+  name and extra fields such as `Login=Login`), JSON login API, HTTP Basic, or a
+  session header or cookie copied from a signed-in browser. The password or
+  token is encrypted, used only while the scan runs, deleted afterwards, and
+  removed from all evidence and reports. The login URL must be on the target.
+- **Exclude paths** such as `/admin` or `/checkout`.
+- **Repeat**: daily, weekly or every 30 days, on an approved target. Each run
+  passes the same checks as a manual scan; a run that cannot start waits, and a
+  schedule pauses itself if its target or owner may no longer be scanned.
+
+Each finished scan shows the technologies detected (server, language,
+framework, CMS, JavaScript libraries, read from responses the scan already
+received), a trend chart of earlier scans of the target, and these downloads:
+executive summary PDF, technical report PDF, findings CSV, Markdown, HTML, JSON
+and SARIF. **Compliance view** groups the findings by a chosen standard's items
+as "issues found", "no issues found", "not tested" or "manual testing", with
+PDF, CSV and JSON. It is a mapping, never a compliance verdict. With an earlier
+scan of the same target, a **retest report** (PDF or CSV) lists new, fixed and
+still-open findings.
+
+**Custom IP or URL (authorised scope).** An administrator can add an address
+beyond the lab, such as a VM on 192.168.x.x, on the Targets page. They must write
+who authorised it and tick a confirmation; a public internet address needs an
+extra tick for written permission. Removing an entry stops new scans of it at
+once and pauses its schedules.
 
 The History table below the start form can be searched (scan number, target,
 type, user or error text) and filtered by date range, state, severity, engine
@@ -392,7 +424,7 @@ detection method, CWE, WSTG and OWASP Top 10. Profiles select ZAP's own rules
 and TriageLens's GET-only checks; they add no exploit payloads. See
 docs/web_dashboard.md for details.
 
-Safety checks require an allowlisted lab origin, an authorised-use checkbox,
+Safety checks require an origin on the lab allowlist or in the authorised scope, an authorised-use checkbox,
 loopback/private target resolution, DNS pinning/rechecks, a loopback ZAP API,
 and scope-filtered results. The manager allows one active scan at a time,
 allows up to five scans per user per hour with a 60-second cooldown, and
@@ -401,8 +433,8 @@ Scan reports and history are saved separately from the study register.
 
 Before using this feature, start the authorised lab and a local ZAP API daemon
 as described in [KALI_SETUP.md](./KALI_SETUP.md). Begin with a passive scan.
-Live ZAP operation and installed-version rule IDs have not yet been verified
-in this workspace.
+Live ZAP operation and the installed rule IDs were verified on ZAP 2.17.0
+(2026-12-08), and login scans on 2026-12-13.
 
 ### 4.9 Knowledge base
 
@@ -600,9 +632,14 @@ protocol steps and human labels.
   disclosure decision.
 - The Kali-to-Windows model network should be host-only; restrict Windows
   Firewall access to the Kali VM.
-- Scans must use an allowlisted lab target. Target checks reject public,
-  link-local/metadata, multicast, and unspecified addresses; DNS resolution is
-  pinned and rechecked.
+- Scans must use a lab target or an address an administrator put in the
+  authorised scope with a recorded authorisation. Target checks reject
+  link-local/metadata, multicast, reserved and unspecified addresses always,
+  and public addresses unless the scope entry is marked public; DNS resolution
+  is pinned and rechecked.
+- Scan login secrets are encrypted at rest, deleted when the scan ends, never
+  shown or logged, and redacted from evidence and reports. Use a dedicated test
+  account, never a real person's.
 - Dashboard scans use local ZAP, limited concurrency/rate, target scoping, and
   a stop control. Active scans send requests; use them only on the authorized
   lab.
@@ -619,9 +656,13 @@ authorization, human verification, or source-code review.
 
 ## 9. What is complete and what is not
 
-Verified in the current workspace (2026-12-09):
+Verified in the current workspace (2026-12-13):
 
-- the test suite passed **383 tests** with about 91 percent line coverage;
+- the test suite passed **410 tests**;
+- live: a Quick scan of DVWA through its login form, and a CWE Top 25 standard
+  scan of Juice Shop with a bearer-token session header (every ZAP request
+  carried it; the token is in no saved file); security review round 3
+  (SR-13 to SR-17) fixed and tested;
 - frozen register, labels and prompt hashes match their recorded values;
 - dashboard views, authentication, authorization, ownership, input validation,
   secrets handling, encrypted MFA, session limits, migrations, log redaction and
@@ -647,7 +688,9 @@ Still requiring real operational verification:
   labels.
 
 Not implemented: model fine-tuning, automated HackerOne ingestion, a live CVE
-feed, server-generated PDF, and WebSocket/SSE scan updates. Scan progress uses
+feed (detected technology versions are not checked against vulnerabilities),
+and WebSocket/SSE scan updates. A successful form login on the lab DVWA could
+not be shown, because that DVWA has authentication switched off. Scan progress uses
 page refresh/polling. No Condition D accuracy result should be claimed until
 it is produced by a real run.
 

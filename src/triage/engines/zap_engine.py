@@ -6,14 +6,20 @@ the category's rules are switched on: a temporary scan policy for active rules a
 selection that `close` restores. Rule IDs this ZAP does not have are logged and skipped.
 
 Safety settings applied to every job: a fresh ZAP session, low thread counts, a context limited to the
-target origin minus state-changing pages (SAFE_EXCLUDES), and a spider that does not submit POST forms.
+target origin minus state-changing pages (SAFE_EXCLUDES) and any paths the person excluded, and a spider that
+does not submit POST forms.
+
+Authenticated scans (scanauth): the context gets a login method and a user, the spider and active scan run
+as that user, and forced-user mode covers the AJAX spider. `close` removes the user, the context and any
+header rule again, so no credential stays inside ZAP after the job.
 """
 
 from __future__ import annotations
 
+import re
 import time
 
-from triage import scancats, scanguard
+from triage import scanauth, scancats, scanguard
 from triage.engines.base import Engine, Handle, Target
 from triage.scancats import Plan
 from triage.scanfindings import ScanFinding, from_zap_alert
@@ -28,11 +34,18 @@ MAX_PER_RULE = 25         # instances kept per rule (the rest are counted in the
 MAX_MESSAGES = 150        # HTTP messages fetched for evidence
 
 
+def exclude_regex(origin: str, path: str) -> str:
+    """A ZAP exclude regex for one path prefix on the target (for example /admin)."""
+    return "^" + re.escape(origin.rstrip("/") + "/" + path.strip().lstrip("/")) + ".*$"
+
+
 class ZapEngine(Engine):
     name = "zap"
 
-    def __init__(self, zap, limits, clock=time.monotonic):
+    def __init__(self, zap, limits, clock=time.monotonic, auth: "scanauth.Credential | None" = None,
+                 excludes: tuple[str, ...] = ()):
         self.zap, self.limits, self.clock = zap, limits, clock
+        self.auth, self.excludes = auth, tuple(excludes)
 
     # ---- set-up ---------------------------------------------------------------------------------
 
@@ -48,12 +61,31 @@ class ZapEngine(Engine):
         z = self.zap
         h.note(f"ZAP {z.version()} reached")
         z.new_session()
+        stale = scanauth.remove_stale(z)
+        if stale:
+            h.note(f"removed {stale} login setting(s) an interrupted earlier scan left inside ZAP")
         z.limit_load(self.limits.threads, self.limits.delay_ms)
         h.note(f"ZAP load: {self.limits.threads} threads per host, {self.limits.delay_ms} ms active-scan delay per request")
         z.spider_get_forms_only()
         ctx = f"scan-{int(self.clock() * 1000)}"
         h.state.update(ctx=ctx, ctx_id=z.new_context(ctx, target.origin, SAFE_EXCLUDES), policy=None, passive_changed=False)
         h.note(f"context limited to {target.origin}; excluded {len(SAFE_EXCLUDES)} state-changing URL patterns; POST forms not submitted")
+        for path in self.excludes:
+            z.exclude_from_context(ctx, exclude_regex(target.origin, path))
+        if self.excludes:
+            h.note(f"also excluded the paths you listed: {', '.join(self.excludes)}")
+        h.state["auth"] = None
+        if self.auth is not None:
+            try:
+                h.state["auth"] = scanauth.configure_zap(z, self.auth, target.origin, ctx, h.state["ctx_id"])
+            except scanauth.CredentialError:
+                try:                    # take away whatever part of the login ZAP did accept
+                    z.disable_forced_user()
+                    z.remove_context(ctx)
+                except Exception:  # noqa: BLE001 - the next job's new session clears it anyway
+                    pass
+                raise
+            h.note(f"login set up: {self.auth.describe()}; spider and active scan run as the logged-in user")
 
         passive_use: list[int] = []
         if plan.passive_rules is not None:
@@ -105,13 +137,16 @@ class ZapEngine(Engine):
         h.phase = name
         h.state["began"] = self.clock()
         z, o = self.zap, h.target.origin
+        uid = (h.state.get("auth") or {}).get("user_id")
         if name == "Spider":
-            h.state["sid"] = z.start_spider(o, h.state["ctx"])
+            h.state["sid"] = (z.start_spider_as_user(o, h.state["ctx_id"], uid) if uid is not None
+                              else z.start_spider(o, h.state["ctx"]))
         elif name == "AJAX spider":
             z.start_ajax(o, h.state["ctx"], max(1, self.limits.ajax_max_s // 60))
         elif name == "Active scan":
             pol = None if h.state["active"] == "default" else h.state["active"]
-            h.state["sid"] = z.start_active(o, pol, h.state["ctx_id"])
+            h.state["sid"] = (z.start_active_as_user(o, h.state["ctx_id"], uid, pol) if uid is not None
+                              else z.start_active(o, pol, h.state["ctx_id"]))
         h.note(f"{name} started")
 
     def _phase_pct(self, h: Handle) -> tuple[int, bool]:
@@ -181,6 +216,23 @@ class ZapEngine(Engine):
         except Exception:  # noqa: BLE001 - seeds are optional
             return []
 
+    def stored_responses(self, h: Handle, limit: int = 20) -> list:
+        """Responses ZAP already received from the target (for technology detection; sends nothing)."""
+        from types import SimpleNamespace
+        out = []
+        try:
+            msgs = self.zap.messages(h.target.origin, 0, limit)
+        except Exception:  # noqa: BLE001 - a hint only
+            return []
+        for m in msgs:
+            url = str(m.get("requestHeader", "")).split(" ", 2)[1] if " " in str(m.get("requestHeader", "")) else ""
+            if not scanguard.in_scope(url, h.target.origin):
+                continue
+            lines = str(m.get("responseHeader", "")).splitlines()[1:]
+            headers = [tuple(x.strip() for x in ln.split(":", 1)) for ln in lines if ":" in ln]
+            out.append(SimpleNamespace(url=url, headers=headers, body=str(m.get("responseBody", ""))[:200_000]))
+        return out
+
     def results(self, h: Handle) -> list[ScanFinding]:
         z, origin = self.zap, h.target.origin
         raw: list[dict] = []
@@ -210,9 +262,20 @@ class ZapEngine(Engine):
             out.append(from_zap_alert(a, msg))
         if dropped:
             h.note(f"kept {MAX_PER_RULE} instances per rule; {dropped} further instances counted but not stored")
+        if h.state.get("auth") is not None and h.state["auth"].get("rule"):
+            h.note("login by session header: ZAP added it to every request to the target (it keeps no login statistics "
+                   "for this method; if the session expired during the scan, later pages were scanned signed out)")
+        elif h.state.get("auth") is not None:
+            st = z.auth_stats(origin)
+            if st:
+                h.note("login statistics from ZAP: " + ", ".join(f"{k.removeprefix('stats.auth.')} {v}" for k, v in sorted(st.items())))
+            else:
+                h.note("ZAP reported no login statistics for this site; check the findings for pages behind the login")
         return out
 
     def close(self, h: Handle) -> None:
+        if h.state.get("auth") is not None:
+            scanauth.unconfigure_zap(self.zap, h.state["auth"], h.state["ctx"])
         if h.state.get("policy"):
             self.zap.remove_policy(h.state["policy"])
         if h.state.get("passive_changed"):

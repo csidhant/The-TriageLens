@@ -3,7 +3,10 @@
 {% block main %}
 <div class="pagehead"><div><h1>Scanner comparison</h1>
   <p>Both sides are put on one scale (severity Critical to Info, confidence High to Low; a missing CWE is looked up from the alert name). Findings are never matched on the name alone: same CWE or category {{ weights.cwe_or_category }}, same endpoint {{ weights.endpoint }}, same parameter {{ weights.parameter }}, overlapping evidence {{ weights.evidence }}; a pair matches at {{ match_at }} or above.</p></div>
-  <div><a class="button plain" href="{{ url_for('compare_download', **args) }}">Download JSON (all scores)</a></div></div>
+  <div><a class="button plain" href="{{ url_for('compare_download', **args) }}">Download JSON (all scores)</a>
+  {% if mode == 'pick' and sel_a and sel_b %}<br><span class="small">Retest report (A = earlier, B = later):
+    <a href="{{ url_for('compare_retest', a=sel_a, b=sel_b, fmt='pdf') }}">PDF</a> ·
+    <a href="{{ url_for('compare_retest', a=sel_a, b=sel_b, fmt='csv') }}">CSV</a></span>{% endif %}</div></div>
 <form class="filters" method="get">
   <div><label for="mode">Study register</label>
     <select id="mode" name="mode">

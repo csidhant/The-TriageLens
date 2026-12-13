@@ -1,12 +1,16 @@
-"""Target checks for dashboard scans: allowlist, SSRF and DNS-rebinding protection.
+"""Target checks for dashboard scans: allowlist, authorised scope, SSRF and DNS-rebinding protection.
 
-A scan may only be pointed at a lab target. Three independent checks apply:
+A scan may only be pointed at a target in scope. Three independent checks apply:
 
 1. The URL must be a plain http(s) origin (no credentials, no odd characters) whose
-   host:port is on the lab allowlist (safety.lab_allowlist, TRIAGE_LAB_ALLOWLIST).
+   host:port is on the lab allowlist (safety.lab_allowlist, TRIAGE_LAB_ALLOWLIST) or in the
+   authorised scope an administrator recorded (`Scope`, from the authorised_scope table).
 2. Every address the host name resolves to must be loopback or private (RFC 1918 / unique
    local). Link-local (cloud metadata 169.254.x.x), multicast, unspecified and public
    addresses are refused, so an allowlisted name that is re-pointed at the internet is caught.
+   The one exception: a scope entry an administrator explicitly marked as a public address
+   they are authorised to test may resolve to a public address. Link-local, multicast,
+   unspecified and reserved addresses are refused even then.
 3. The resolved address set is pinned when the job is created and checked again before each
    phase. If it changed, the job stops (DNS rebinding).
 """
@@ -16,6 +20,7 @@ from __future__ import annotations
 import ipaddress
 import re
 import socket
+from dataclasses import dataclass
 from urllib.parse import urlsplit
 
 from triage.safety import SafetyError, _host_port, lab_allowlist
@@ -23,12 +28,24 @@ from triage.safety import SafetyError, _host_port, lab_allowlist
 _HOST_OK = re.compile(r"^[A-Za-z0-9.\-]{1,253}$|^\[[0-9A-Fa-f:]+\]$")
 
 
-def _addr_ok(a: ipaddress._BaseAddress) -> bool:
+@dataclass(frozen=True)
+class Scope:
+    """Origins (host:port) an administrator authorised beyond the lab allowlist.
+
+    `public_ok` is the subset that may resolve to a public internet address."""
+    authorised: frozenset[str] = frozenset()
+    public_ok: frozenset[str] = frozenset()
+
+
+NO_SCOPE = Scope()
+
+
+def _addr_ok(a: ipaddress._BaseAddress, allow_public: bool = False) -> bool:
     if a.is_loopback:
         return True
     if a.is_link_local or a.is_multicast or a.is_unspecified or a.is_reserved:
         return False
-    return a.is_private
+    return a.is_private or allow_public
 
 
 def resolve(host: str, port: int) -> frozenset[str]:
@@ -39,7 +56,7 @@ def resolve(host: str, port: int) -> frozenset[str]:
     return frozenset(i[4][0] for i in infos)
 
 
-def check_addresses(addrs: frozenset[str], host: str) -> None:
+def check_addresses(addrs: frozenset[str], host: str, allow_public: bool = False) -> None:
     if not addrs:
         raise SafetyError(f"{host} resolved to no address")
     for a in addrs:
@@ -47,8 +64,9 @@ def check_addresses(addrs: frozenset[str], host: str) -> None:
             ip = ipaddress.ip_address(a.split("%")[0])
         except ValueError:
             raise SafetyError(f"{host} resolved to an unreadable address") from None
-        if not _addr_ok(ip):
-            raise SafetyError(f"refusing {host}: it resolves to {a}, which is not a loopback or private lab address")
+        if not _addr_ok(ip, allow_public):
+            raise SafetyError(f"refusing {host}: it resolves to {a}, which is not "
+                              + ("an address that may be scanned" if allow_public else "a loopback or private lab address"))
 
 
 def add_scheme(url: str) -> str:
@@ -87,29 +105,43 @@ def is_lab(origin: str) -> bool:
     return f"{host}:{port}" in lab_allowlist()
 
 
-def normalise_target(url: str) -> str:
-    """Return the origin (scheme://host:port/) of an allowlisted lab URL, or raise SafetyError."""
+def host_port_key(origin: str) -> str:
+    host, port = _host_port(origin)
+    return f"{host}:{port}"
+
+
+def in_scope_list(origin: str, scope: Scope = NO_SCOPE) -> bool:
+    """On the lab allowlist, or in the administrator's authorised scope."""
+    return is_lab(origin) or host_port_key(origin) in scope.authorised
+
+
+def allows_public(origin: str, scope: Scope = NO_SCOPE) -> bool:
+    return host_port_key(origin) in scope.public_ok
+
+
+def normalise_target(url: str, scope: Scope = NO_SCOPE) -> str:
+    """Return the origin (scheme://host:port/) of an in-scope URL, or raise SafetyError."""
     origin = parse_origin(url)
-    if not is_lab(origin):
-        host, port = _host_port(origin)
-        raise SafetyError(f"{host}:{port} is not on the lab allowlist (TRIAGE_LAB_ALLOWLIST)")
+    if not in_scope_list(origin, scope):
+        raise SafetyError(f"{host_port_key(origin)} is not on the lab allowlist (TRIAGE_LAB_ALLOWLIST) or in the "
+                          "authorised scope; an administrator can add it on the Targets page")
     return origin
 
 
-def check_target(url: str, resolver=resolve) -> tuple[str, frozenset[str]]:
+def check_target(url: str, resolver=resolve, scope: Scope = NO_SCOPE) -> tuple[str, frozenset[str]]:
     """Full check. Returns (origin, pinned addresses)."""
-    origin = normalise_target(url)
+    origin = normalise_target(url, scope)
     host, port = _host_port(origin)
     addrs = resolver(host, port)
-    check_addresses(addrs, host)
+    check_addresses(addrs, host, allows_public(origin, scope))
     return origin, addrs
 
 
-def recheck(origin: str, pinned: frozenset[str], resolver=resolve) -> None:
+def recheck(origin: str, pinned: frozenset[str], resolver=resolve, allow_public: bool = False) -> None:
     """Call before each scan phase. Raises if the name now points somewhere else."""
     host, port = _host_port(origin)
     now = resolver(host, port)
-    check_addresses(now, host)
+    check_addresses(now, host, allow_public)
     if now != pinned:
         raise SafetyError(f"{host} now resolves to {sorted(now)} instead of {sorted(pinned)}: stopped (possible DNS rebinding)")
 

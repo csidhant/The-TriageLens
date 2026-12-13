@@ -4,7 +4,30 @@
 <div class="pagehead"><div><h1>Scan targets</h1>
   <p>Ask for a target before scanning it. Lab addresses are approved at once; anything else waits for an administrator.</p></div></div>
 
-<div class="notice"><b>Approval never widens what may be scanned.</b> Only addresses on the lab allowlist can be approved: {% for a in allow %}<code>{{ a }}</code>{% if not loop.last %}, {% endif %}{% endfor %}. Every scan is still checked against the allowlist, must resolve to a loopback or private address, and has its address pinned. Requests and decisions are written to the audit log.</div>
+<div class="notice"><b>Approval never widens what may be scanned.</b> Only addresses in scope can be approved: the lab allowlist ({% for a in allow %}<code>{{ a }}</code>{% if not loop.last %}, {% endif %}{% endfor %}){% if scope.authorised %} and the authorised scope ({% for a in scope.authorised|sort %}<code>{{ a }}</code>{% if not loop.last %}, {% endif %}{% endfor %}){% endif %}. Every scan is checked against the scope again, must resolve to a loopback or private address (unless an administrator marked it as an authorised public address), and has its address pinned. Requests and decisions are written to the audit log.</div>
+
+{% if g.user['role'] == 'admin' %}
+<div class="panel">
+  <h3>Authorised scope (beyond the lab)</h3>
+  <p class="small">Add an address you own or have permission to test, such as your own VM or a machine on 192.168.x.x. Write down who authorised it: this is your record if anyone asks why it was scanned. Scanning systems without permission is a crime in most countries (in the UK, the Computer Misuse Act 1990).</p>
+  <form method="post" action="{{ url_for('scope_add') }}" class="row" autocomplete="off">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <div><label for="so">Address (URL, host:port or IP)</label><input id="so" type="text" name="origin" required maxlength="300" placeholder="http://192.168.56.10:8080/" spellcheck="false" autocapitalize="none"></div>
+    <div class="wide"><label for="sa">Authorisation (who, and the reference)</label><input id="sa" type="text" name="authorisation" required maxlength="500" placeholder="My own Metasploitable VM; or: written permission from J. Smith, ticket SEC-142"></div>
+    <div><label><input type="checkbox" name="allow_public" value="yes"> It is a public internet address and I have written permission to test it</label></div>
+    <div><label><input type="checkbox" name="confirm" value="yes"> I own this address or am authorised to test it</label></div>
+    <div><button type="submit">Add to scope</button></div>
+  </form>
+  <div class="tablewrap"><table>
+    <tr><th>#</th><th>Address</th><th>Authorisation</th><th>Public</th><th>Added</th><th>State</th><th></th></tr>
+    {% for r in scope_rows %}<tr><td>{{ r['id'] }}</td><td><code>{{ r['origin'] }}</code></td><td class="small">{{ r['authorisation'] }}</td><td>{{ 'yes' if r['allow_public'] else 'no' }}</td>
+      <td class="small">{{ r['added_by'] }}, {{ r['added_at'][:16]|replace('T', ' ') }}</td>
+      <td>{% if r['active'] %}active{% else %}removed by {{ r['revoked_by'] }} {{ (r['revoked_at'] or '')[:10] }}{% endif %}</td>
+      <td>{% if r['active'] %}<form method="post" action="{{ url_for('scope_revoke', sid=r['id']) }}" class="inline"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button type="submit" class="plain">Remove</button></form>{% endif %}</td></tr>
+    {% else %}<tr><td colspan="7" class="muted">Only the lab allowlist is in scope.</td></tr>{% endfor %}
+  </table></div>
+</div>
+{% endif %}
 
 <div class="panel">
   <h3>Request a target</h3>
@@ -20,7 +43,7 @@
 {% if g.user['role'] == 'admin' %}
 <h2>Waiting for a decision</h2>
 <div class="tablewrap"><table>
-  <tr><th>#</th><th>Requested by</th><th>Address</th><th>Description</th><th>On allowlist</th><th>Requested</th><th>Decision</th></tr>
+  <tr><th>#</th><th>Requested by</th><th>Address</th><th>Description</th><th>In scope</th><th>Requested</th><th>Decision</th></tr>
   {% for t in queue %}<tr><td>{{ t['id'] }}</td><td>{{ t['owner'] }}</td><td><code>{{ t['origin'] }}</code></td><td>{{ t['description'] }}</td>
     <td>{{ 'yes' if t['is_lab'] else 'no' }}</td><td class="small">{{ t['created_at'][:16]|replace('T', ' ') }}</td>
     <td><form method="post" action="{{ url_for('targets_decide', tid=t['id']) }}" class="inline"><input type="hidden" name="csrf" value="{{ csrf_token() }}">

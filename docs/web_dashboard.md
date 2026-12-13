@@ -138,7 +138,11 @@ rebuilding the index are CLI operations.
 
 Administrators can start any type of OWASP ZAP scan from the **Scans** page. Users can start **passive** scans of their own approved targets (pick one from the list) and see their own history and progress.
 
-**Targets.** Request a target on the **Targets** page. A lab address (on the allowlist) is approved at once. Any other address is recorded as pending; an administrator can reject it, but cannot approve it while it is off the allowlist, so approval never widens what may be scanned. Requests and decisions are audited.
+**Targets.** Request a target on the **Targets** page. A lab address (on the allowlist) is approved at once. Any other address is recorded as pending; an administrator can reject it, but cannot approve it while it is out of scope, so approval never widens what may be scanned. Requests and decisions are audited.
+
+**Authorised scope (custom IP or URL).** On the Targets page an administrator can add an address beyond the lab allowlist (for example `http://192.168.56.10:8080/`), with a written authorisation and a confirmation tick. It must resolve to a private address unless the administrator also ticks "public internet address, written permission". Removing an entry blocks new scans at once and pauses its schedules. Adding and removing are audited.
+
+**Login, exclusions, repeat scans, standards and reports.** See the scan form's folded sections and `docs/PROJECT_USER_GUIDE.md` section 4.8. Routes: `/scans/<id>/report?fmt=pdf|exec_pdf|csv|md|html|json|sarif`, `/scans/<id>/compliance?std=<key>&fmt=html|pdf|csv|json`, `/compare/retest?a=scan:N&b=scan:M&fmt=pdf|csv|json`, `POST /schedules/<id>` (pause, resume, delete), `POST /targets/scope`, `POST /targets/scope/<id>/revoke`. A background thread starts due repeat scans every 30 seconds (`TRIAGE_SCHEDULER=0` turns it off).
 
 Set-up on the Kali machine (ZAP runs as a local daemon; the dashboard talks to it over loopback):
 
@@ -149,8 +153,8 @@ Set-up on the Kali machine (ZAP runs as a local daemon; the dashboard talks to i
 
 Rules enforced in code (tests in tests/test_scans.py):
 
-- The target must be a plain origin on the lab allowlist (`TRIAGE_LAB_ALLOWLIST`, default Juice Shop on port 3000), with no credentials, query or fragment.
-- The host name must resolve only to loopback or private addresses. Public, link-local (cloud metadata), multicast and unspecified addresses are refused.
+- The target must be a plain origin on the lab allowlist (`TRIAGE_LAB_ALLOWLIST`, default Juice Shop on port 3000) or in the authorised scope, with no credentials, query or fragment.
+- The host name must resolve only to loopback or private addresses. Link-local (cloud metadata), multicast, reserved and unspecified addresses are always refused; public addresses only for a scope entry marked public.
 - The resolved addresses are pinned at creation and checked again before every phase; a change stops the scan (DNS rebinding).
 - The ZAP address must be loopback. ZAP runs with 2 threads, a context limited to the target origin, and a time limit per phase.
 - One scan at a time. Administrators set the other limits on **Scan settings**, each kept inside safe bounds. The limits are: scans per user per hour (default 5) and per day (20), the cool-down (60 s), the longest a whole scan may run (3600 s), the per-phase limits, ZAP threads (2), and the active-scan delay per request (requests per second). Changes are audited.
@@ -306,7 +310,7 @@ Hints point out possible duplicates (same rule and endpoint), a parameter report
 - **Migrations.** (Superseded by Module 10: numbered SQL files and a `schema_version` table; see below.) The scans, uploads and knowledge databases keep a version number (`PRAGMA user_version`). `triage.migrate` applies pending steps in order, each in a transaction, and refuses a database newer than the program. Databases made by an earlier build upgrade on first open. Add a new step at the end of the `MIGRATIONS` list in the module when a schema changes; never edit an old one.
 - **Charts.** Upload and scan pages draw findings by scanner risk as an inline SVG bar chart.
 - **HTML report.** The Triage summary page also downloads a self-contained HTML report (all values escaped, no script). Use your browser's Print, then Save as PDF. The dashboard does not generate PDF files itself.
-- **Second target (DVWA).** Scans accept only allowlisted targets. To scan a local DVWA, add its address, for example `export TRIAGE_LAB_ALLOWLIST="127.0.0.1:3000,127.0.0.1:8081"`, then restart the dashboard. Any accuracy claim about DVWA needs its own hand-verified labels from a real run.
+- **Second target (DVWA).** Scans accept only allowlisted or authorised-scope targets. To scan a local DVWA, add its address, for example `export TRIAGE_LAB_ALLOWLIST="127.0.0.1:3000,127.0.0.1:8081"`, then restart the dashboard. Any accuracy claim about DVWA needs its own hand-verified labels from a real run.
 
 ## Scan history search and filters (Module 9)
 

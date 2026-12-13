@@ -151,6 +151,92 @@ class ZapClient:
     def passive_remaining(self) -> int:
         return int(self._poll("/JSON/pscan/view/recordsToScan/")["recordsToScan"])
 
+    # ---- authenticated scans (scanauth) ----------------------------------------------------------
+
+    def set_auth_method(self, context_id: str, method: str, config_params: str) -> None:
+        self._json("/JSON/authentication/action/setAuthenticationMethod/", contextId=context_id,
+                   authMethodName=method, authMethodConfigParams=config_params)
+
+    def set_logged_in_indicator(self, context_id: str, regex: str) -> None:
+        self._json("/JSON/authentication/action/setLoggedInIndicator/", contextId=context_id, loggedInIndicatorRegex=regex)
+
+    def set_logged_out_indicator(self, context_id: str, regex: str) -> None:
+        self._json("/JSON/authentication/action/setLoggedOutIndicator/", contextId=context_id, loggedOutIndicatorRegex=regex)
+
+    def new_user(self, context_id: str, name: str) -> str:
+        return str(self._json("/JSON/users/action/newUser/", contextId=context_id, name=name)["userId"])
+
+    def set_user_credentials(self, context_id: str, user_id: str, config_params: str) -> None:
+        self._json("/JSON/users/action/setAuthenticationCredentials/", contextId=context_id, userId=user_id,
+                   authCredentialsConfigParams=config_params)
+
+    def enable_user(self, context_id: str, user_id: str) -> None:
+        self._json("/JSON/users/action/setUserEnabled/", contextId=context_id, userId=user_id, enabled=True)
+
+    def set_forced_user(self, context_id: str, user_id: str) -> None:
+        """Every request ZAP sends in this context (spiders, active scan) is made as this user."""
+        self._json("/JSON/forcedUser/action/setForcedUser/", contextId=context_id, userId=user_id)
+        self._json("/JSON/forcedUser/action/setForcedUserModeEnabled/", boolean=True)
+
+    def disable_forced_user(self) -> None:
+        self._json("/JSON/forcedUser/action/setForcedUserModeEnabled/", boolean=False)
+
+    def add_csrf_token_name(self, name: str) -> None:
+        try:
+            self._json("/JSON/acsrf/action/addOptionToken/", String=name)
+        except ZapError:
+            pass                    # already registered
+
+    def add_header_rule(self, description: str, header: str, value: str, url_regex: str) -> None:
+        """A replacer rule that sets `header` on every request whose URL matches `url_regex`."""
+        self._json("/JSON/replacer/action/addRule/", description=description, enabled=True, matchType="REQ_HEADER",
+                   matchRegex=False, matchString=header, replacement=value, initiators="", url=url_regex)
+
+    def header_rules(self) -> list[str]:
+        return [str(r.get("description", "")) for r in self._json("/JSON/replacer/view/rules/").get("rules", [])]
+
+    def remove_header_rule(self, description: str) -> None:
+        self._json("/JSON/replacer/action/removeRule/", description=description)
+
+    def remove_context(self, name: str) -> None:
+        self._json("/JSON/context/action/removeContext/", contextName=name)
+
+    def auth_stats(self, origin: str) -> dict[str, int]:
+        """ZAP's per-site authentication counters (stats.auth.*), for the scan log."""
+        try:
+            data = self._json("/JSON/stats/view/siteStats/", site=origin.rstrip("/"), keyPrefix="stats.auth")
+        except ZapError:
+            return {}
+        out: dict[str, int] = {}
+
+        def walk(node):
+            if isinstance(node, dict):
+                for k, v in node.items():
+                    if isinstance(v, (int, str)) and str(v).lstrip("-").isdigit() and str(k).startswith("stats.auth"):
+                        out[k] = out.get(k, 0) + int(v)
+                    else:
+                        walk(v)
+            elif isinstance(node, list):
+                for v in node:
+                    walk(v)
+        walk(data)
+        return out
+
+    def messages(self, baseurl: str, start: int = 0, count: int = 20) -> list[dict]:
+        """HTTP messages ZAP already holds for the site (nothing is sent)."""
+        return list(self._json("/JSON/core/view/messages/", baseurl=baseurl, start=start, count=count).get("messages", []))
+
+    def exclude_from_context(self, name: str, regex: str) -> None:
+        self._json("/JSON/context/action/excludeFromContext/", contextName=name, regex=regex)
+
+    def start_spider_as_user(self, url: str, context_id: str, user_id: str) -> str:
+        return str(self._json("/JSON/spider/action/scanAsUser/", contextId=context_id, userId=user_id, url=url,
+                              recurse=True, subtreeOnly=True)["scanAsUser"])
+
+    def start_active_as_user(self, url: str, context_id: str, user_id: str, policy: str | None = None) -> str:
+        return str(self._json("/JSON/ascan/action/scanAsUser/", url=url, contextId=context_id, userId=user_id,
+                              recurse=True, scanPolicyName=policy)["scanAsUser"])
+
     # ---- used by the detection evaluation (evalv2.detect) ----------------------------------------
 
     def send_request(self, raw: str) -> None:

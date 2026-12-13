@@ -23,8 +23,14 @@
     <dt>Created</dt><dd>{{ j['created_at'][:19]|replace('T', ' ') }} UTC</dd>
     <dt>Started</dt><dd>{{ (j['started_at'] or '')[:19]|replace('T', ' ') or 'not started' }}</dd>
     <dt>Finished</dt><dd>{{ (j['finished_at'] or '')[:19]|replace('T', ' ') or '-' }}</dd>
+    <dt>In scope through</dt><dd>{{ opts.get('in_scope_by') or 'lab allowlist' }}{% if opts.get('public') %} (authorised public address){% endif %}</dd>
+    <dt>Login</dt><dd>{% set lg = opts.get('login') %}{% if lg %}{% if lg.method in ('form', 'json') %}{{ lg.method }} login at <code>{{ lg.login_url }}</code> as <code>{{ lg.username }}</code> (fields {{ lg.username_field }} / {{ lg.password_field }}{% if lg.logged_in %}; logged-in text "{{ lg.logged_in }}"{% endif %}){% elif lg.method == 'basic' %}HTTP Basic as <code>{{ lg.username }}</code>{% else %}session header <code>{{ lg.header_name }}</code> (value hidden){% endif %}; the secret is deleted when the scan ends{% else %}none (unauthenticated){% endif %}</dd>
+    {% if opts.get('excludes') %}<dt>Excluded paths</dt><dd>{{ opts['excludes']|join(', ') }}</dd>{% endif %}
+    {% if j['schedule_id'] %}<dt>Started by</dt><dd>repeat scan #{{ j['schedule_id'] }}</dd>{% endif %}
   </dl>
-  {% if prev and j['report_path'] %}<p><a href="{{ url_for('compare_page', mode='pick', a='scan:' ~ prev['id'], b='scan:' ~ j['id']) }}">Compare with the previous scan of this target (#{{ prev['id'] }}, {{ prev['created_at'][:10] }})</a></p>
+  {% if prev and j['report_path'] %}<p><a href="{{ url_for('compare_page', mode='pick', a='scan:' ~ prev['id'], b='scan:' ~ j['id']) }}">Compare with the previous scan of this target (#{{ prev['id'] }}, {{ prev['created_at'][:10] }})</a>
+    &middot; Retest report: <a href="{{ url_for('compare_retest', a='scan:' ~ prev['id'], b='scan:' ~ j['id'], fmt='pdf') }}">PDF</a> /
+    <a href="{{ url_for('compare_retest', a='scan:' ~ prev['id'], b='scan:' ~ j['id'], fmt='csv') }}">CSV</a> <span class="small muted">(new, fixed, still open)</span></p>
   {% elif j['report_path'] %}<p class="small muted">No earlier scan of this target with a result{{ '' if g.user['role'] == 'admin' else ' of yours' }} to compare with.</p>{% endif %}
   {% if j['error'] %}<div class="notice"><b>Problem:</b> {{ j['error'] }}</div>{% endif %}
 </div>
@@ -36,6 +42,33 @@
   <tr><td class="num">{{ j['alerts'] }}</td>{% for k, v in risk.items() %}<td class="num">{{ v }}</td>{% endfor %}</tr>
 </table></div>
 {{ risk_bars(risk, "Findings by scanner risk") }}
+{% if trend|length > 1 %}
+<h3>Trend for this target</h3>
+{% set sevs = ['Critical', 'High', 'Medium', 'Low', 'Info'] %}
+{% set cols = {'Critical': '#8c0026', 'High': '#cc2626', 'Medium': '#e68c1a', 'Low': '#3373bf', 'Info': '#808080'} %}
+{% set mx = [1] %}{% for t in trend %}{% if mx.append(t.total) %}{% endif %}{% endfor %}
+{% set top = mx|max %}{% set bw = 560 / trend|length %}
+<div class="panel bars">
+<svg viewBox="0 0 600 190" role="img" aria-label="Findings per severity in the last {{ trend|length }} scans of this target">
+  {% for t in trend %}{% set x = 30 + loop.index0 * bw %}{% set ns = namespace(y=160) %}
+    {% for s in sevs %}{% set h = t.severity.get(s, 0) / top * 140 %}{% if h > 0 %}<rect x="{{ x + 4 }}" y="{{ ns.y - h }}" width="{{ bw - 8 }}" height="{{ h }}" fill="{{ cols[s] }}"><title>Scan {{ t.id }}: {{ t.severity.get(s, 0) }} {{ s }}</title></rect>{% set ns.y = ns.y - h %}{% endif %}{% endfor %}
+    <text x="{{ x + bw / 2 }}" y="{{ ns.y - 4 }}" font-size="10" text-anchor="middle" fill="currentColor">{{ t.total }}</text>
+    <text x="{{ x + bw / 2 }}" y="175" font-size="9" text-anchor="middle" fill="currentColor">#{{ t.id }}</text>
+    <text x="{{ x + bw / 2 }}" y="186" font-size="8" text-anchor="middle" fill="currentColor">{{ t.day[5:] }}</text>{% endfor %}
+</svg>
+<p class="small muted">{% for s in sevs %}<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><rect width="10" height="10" rx="2" fill="{{ cols[s] }}"/></svg> {{ s }} {% endfor %}&middot; Last {{ trend|length }} scans of {{ j['origin'] }}{{ '' if g.user['role'] == 'admin' else ' started by you' }}; scans of different types test different things, so compare like with like.</p>
+</div>
+{% endif %}
+
+{% if tech %}
+<h3>Technologies detected</h3>
+<div class="tablewrap"><table>
+  <tr><th>Technology</th><th>Version</th><th>Type</th><th>Evidence</th></tr>
+  {% for t in tech %}<tr><td>{{ t.name }}</td><td>{{ t.version or '-' }}</td><td>{{ t.category }}</td><td class="small"><code>{{ t.evidence }}</code></td></tr>{% endfor %}
+</table></div>
+<p class="small muted">From headers, cookie names and page markers in responses the scan already received; no extra requests. Fingerprints can be hidden or faked, and versions are not checked against a vulnerability feed.</p>
+{% endif %}
+
 <p class="small muted">ZAP report file: <code>{{ j['report_path'] }}</code>; unified findings also in <code>{{ j['report_path'][:-5] }}.findings.json</code>. Neither is in the study register; importing a scan (<code>triage import-zap</code>) is only for a separately approved dataset, never the frozen study.</p>
 {% endif %}
 
@@ -44,7 +77,17 @@
 <div class="panel">
   <p>{{ summary.executive_summary }}</p>
   <p class="small muted">Written by code from the stored counts, not by a model.
-    Technical report: <a href="{{ url_for('scan_report', jid=j['id'], fmt='md') }}">Markdown</a> ·
+  </p>
+  <p><b>Reports:</b>
+    <a href="{{ url_for('scan_report', jid=j['id'], fmt='exec_pdf') }}">Executive summary (PDF)</a> ·
+    <a href="{{ url_for('scan_report', jid=j['id'], fmt='pdf') }}">Technical report (PDF)</a> ·
+    <a href="{{ url_for('scan_report', jid=j['id'], fmt='csv') }}">Findings (CSV)</a></p>
+  <form method="get" action="{{ url_for('scan_compliance', jid=j['id']) }}" class="row">
+    <div><label for="std">Compliance view</label><select id="std" name="std">{% for k, sd in stds.items() %}<option value="{{ k }}" {{ 'selected' if j['profile'] == 'standard:' ~ k }}>{{ sd.label }}</option>{% endfor %}</select></div>
+    <div><button type="submit" class="plain">Show</button></div>
+  </form>
+  <p class="small muted">More formats:
+    Technical report <a href="{{ url_for('scan_report', jid=j['id'], fmt='md') }}">Markdown</a> ·
     <a href="{{ url_for('scan_report', jid=j['id'], fmt='html') }}">HTML</a> ·
     <a href="{{ url_for('scan_report', jid=j['id'], fmt='json') }}">JSON</a> ·
     <a href="{{ url_for('scan_report', jid=j['id'], fmt='sarif') }}" title="SARIF 2.1.0, for GitHub code scanning, DefectDojo and other tools">SARIF</a></p>

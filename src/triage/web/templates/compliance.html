@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Scan {{ j['id'] }}: {{ comp.standard.title }} {{ comp.standard.version }}{% endblock %}
+{% block main %}
+<div class="pagehead"><div><h1>{{ comp.standard.title }} {{ comp.standard.version }}</h1>
+  <p><a href="{{ url_for('scan_detail', jid=j['id']) }}">Scan {{ j['id'] }}</a> &middot; {{ j['origin'] }} &middot; {{ label }}</p></div></div>
+
+<div class="notice"><b>A mapping, not a certification.</b> {{ comp.disclaimer }}{% if comp.standard.note %} {{ comp.standard.note }}{% endif %}</div>
+
+<form method="get" class="row">
+  <div><label for="std">Standard</label><select id="std" name="std">{% for k, sd in stds.items() %}<option value="{{ k }}" {{ 'selected' if k == key }}>{{ sd.label }}</option>{% endfor %}</select></div>
+  <div><button type="submit" class="plain">Show</button></div>
+  <div class="small">Download: <a href="{{ url_for('scan_compliance', jid=j['id'], std=key, fmt='pdf') }}">PDF</a> ·
+    <a href="{{ url_for('scan_compliance', jid=j['id'], std=key, fmt='csv') }}">CSV</a> ·
+    <a href="{{ url_for('scan_compliance', jid=j['id'], std=key, fmt='json') }}">JSON</a></div>
+</form>
+
+<div class="tablewrap"><table>
+  <tr>{% for s in states %}<th class="num">{{ s|capitalize }}</th>{% endfor %}</tr>
+  <tr>{% for s in states %}<td class="num state-{{ s|replace(' ', '-') }}">{{ comp.summary[s] }}</td>{% endfor %}</tr>
+</table></div>
+{% if comp.summary['not tested'] and not j['profile'].startswith('standard:') %}
+<p class="small">This was a <b>{{ j['profile'] }}</b> scan, so some items were not tested. Start a Standard scan for {{ comp.standard.title }} on the Scans page to run every check the standard maps to.</p>
+{% endif %}
+
+<div class="tablewrap"><table>
+  <tr><th>Item</th><th>Title</th><th>State</th><th class="num">Findings</th><th>By severity</th><th>Categories (tested in bold)</th><th>Issues</th></tr>
+  {% for r in comp['items'] %}<tr><td><b>{{ r.id }}</b></td><td>{{ r.title }}</td><td class="state-{{ r.state|replace(' ', '-') }}">{{ r.state }}</td>
+    <td class="num">{{ r.findings }}</td>
+    <td class="small">{% for s, n in r.severity.items() %}{{ n }} {{ s }}{% if not loop.last %}, {% endif %}{% endfor %}</td>
+    <td class="small">{% for c in r.categories %}{% if c in r.tested %}<b>{{ c }}</b>{% else %}{{ c }}{% endif %}{% if not loop.last %}, {% endif %}{% else %}<span class="muted">none: manual testing</span>{% endfor %}</td>
+    <td class="small">{{ r.names|join('; ') }}</td></tr>{% endfor %}
+</table></div>
+<p class="small muted">Mapping file: <code>src/triage/standards.yaml</code>. Standard text: <a href="{{ comp.standard.source }}" rel="noopener noreferrer">{{ comp.standard.source }}</a>.</p>
+{% endblock %}

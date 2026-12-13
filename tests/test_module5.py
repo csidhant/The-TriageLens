@@ -153,6 +153,7 @@ REVIEWED = {
     ("levels.py", "final_level"): "from the frozen human label only",
     ("levels.py", "decide"): "from a verifier result or a person's verification only",
     ("levels.py", "summarise"): "reads final classes to count them",
+    ("reportpdf.py", "executive_pdf"): "reads the count of Confirmed classes for a summary tile",
     ("parsers/zap.py", "<module>"): "ZAP's own confidence scale (scanner layer)",
     ("parsers/zap.py", "condition_a_verdict"): "reads ZAP's confidence (scanner layer)",
     ("rag.py", "<module>"): "the list of the five class names",

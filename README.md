@@ -181,7 +181,7 @@ flowchart LR
 
 ## 4. What it can and cannot scan
 
-**It scans only the practice apps in your own lab.** You cannot point it at a website on the internet.
+**It scans the practice apps in your own lab, plus addresses an administrator authorises.** It cannot be pointed at an arbitrary website.
 
 | Lab app | Address | What it is |
 |---|---|---|
@@ -190,8 +190,8 @@ flowchart LR
 | OWASP Benchmark 1.2 | `https://127.0.0.1:8443` | A test suite with known answers, used to measure accuracy |
 
 Every scan target must pass the **scan guard**:
-- it must be on the lab allowlist (`TRIAGE_LAB_ALLOWLIST` in `kali.env`);
-- it must resolve to this machine or a private address (public and cloud-metadata addresses are refused, even when listed);
+- it must be on the lab allowlist (`TRIAGE_LAB_ALLOWLIST` in `kali.env`) **or** in the **authorised scope**: an address an administrator added on the Targets page (your own VM, a 192.168.x.x machine), with a written record of who authorised it;
+- it must resolve to this machine or a private address. Cloud-metadata, multicast and reserved addresses are always refused. A public internet address is allowed only when the administrator ticked "public address, written permission" for that scope entry;
 - the address is pinned for the whole scan, so a DNS change mid-scan stops it (DNS rebinding);
 - an administrator must approve it on the Targets page.
 
@@ -207,7 +207,13 @@ You can type `127.0.0.1:3000` with or without `http://`.
   - **Full:** adds ZAP's active attack rules;
   - **Specific:** one category, such as SQL injection;
   - **Custom:** a few categories;
-  - **AI-Assisted:** a Quick scan, then the AI proposes follow-up scans, and an admin approves each one.
+  - **AI-Assisted:** a Quick scan, then the AI proposes follow-up scans, and an admin approves each one;
+  - **Standard / compliance:** OWASP Top 10 (2025 and 2021), OWASP API Top 10 2023, CWE Top 25 2024, PCI DSS 4.0.1, NIST SP 800-53 Rev. 5, OWASP ASVS 4.0.3, ISO/IEC 27001:2022 Annex A, OWASP WSTG 4.2. Each runs the checks its items map to (`src/triage/standards.yaml`), and the scan gets a compliance view grouped by item. It is a **mapping, not a certification**: items are "issues found", "no issues found", "not tested" or "manual testing".
+- **Authenticated scans:** HTML login form (with anti-CSRF token and extra fields), JSON login API, HTTP Basic, or a session header or cookie copied from a browser. The password or token is encrypted (Fernet, key derived from the secrets file), used only while the scan runs, then deleted, and removed from all evidence and reports.
+- **Repeat scans:** daily, weekly or every 30 days, on an approved target. Each run goes through the same checks as a manual scan.
+- **Exclude paths** (for example `/admin`) from a scan.
+- **Technology detection** (server, language, framework, CMS and JavaScript library versions) from responses the scan already received, with no extra requests.
+- **Trend chart** of findings per severity across the scans of a target.
 - 23 vulnerability categories mapped to real ZAP 2.17 rule IDs, CWE and the OWASP testing guide.
 - Safety limits: one scan at a time, per-user hourly and daily quotas, a cool-down, time limits per phase, a request delay, and a **free-memory guard** that refuses heavy scans when the machine is low on RAM.
 - Scan history with search, filters, paging and "compare with the previous scan".
@@ -219,7 +225,7 @@ You can type `127.0.0.1:3000` with or without `http://`.
 - An automatic verifier re-tests some findings, such as missing security headers, with one request to the lab.
 - Manual verification records who decided, when, and the note they wrote.
 - **Prompt-injection warning:** if the target's response contains text aimed at an AI ("ignore your instructions…"), the finding is flagged so nobody trusts a class the page may have steered.
-- Reports to download: executive summary and technical report (HTML, Markdown, JSON, CSV), and **SARIF 2.1.0** for GitHub code scanning, DefectDojo or the VS Code SARIF viewer.
+- Reports to download: **executive summary PDF**, **technical report PDF**, **compliance report** per standard (PDF, CSV, JSON), **retest report** comparing two scans (new, fixed, still open; PDF or CSV), findings CSV, the technical report as HTML, Markdown or JSON, and **SARIF 2.1.0** for GitHub code scanning, DefectDojo or the VS Code SARIF viewer. PDFs are written by TriageLens's own small PDF writer (`pdfdoc.py`), with no extra dependency.
 
 **Compare and measure**
 - Import ZAP and Burp reports and compare scanners on one severity scale, with weighted matching.

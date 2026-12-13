@@ -49,7 +49,7 @@ def test_real_databases_are_versioned_and_old_ones_upgrade(tmp_path):
     old.commit()
     old.close()
     c = scans.connect(tmp_path / "old.db")                   # a v0 file made before migrations existed
-    assert migrate.version(c) == len(scans.MIGRATIONS) == 6          # 3: targets; 4: findings, proposals; 5: settings; 6: AI analyses, verifications
+    assert migrate.version(c) == len(scans.MIGRATIONS) == 7          # 3: targets; 4: findings, proposals; 5: settings; 6: AI analyses, verifications; 7: scope, logins, schedules
     assert migrate.version(uploads.connect(tmp_path / "u.db")) == len(uploads.MIGRATIONS)
 
 

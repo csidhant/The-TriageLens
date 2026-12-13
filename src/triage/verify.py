@@ -114,16 +114,18 @@ def decide(check: str, resp: Response) -> Result:
                   f"{VERSION_TAG} {check}: {label}? {'yes' if present else 'no'}. GET {resp.url} -> {resp.status}; {seen}")
 
 
-def run(engine: str, rule_id: str, name: str, url: str, *, resolver=scanguard.resolve, fetch=pinned_fetch) -> Result:
+def run(engine: str, rule_id: str, name: str, url: str, *, resolver=scanguard.resolve, fetch=pinned_fetch,
+        scope: scanguard.Scope = scanguard.NO_SCOPE) -> Result:
     """One GET to a lab URL through the scan guard, then `decide`. Never raises for network trouble."""
     check = check_for(engine, rule_id, name)
     if check is None:
         return Result("inconclusive", "no deterministic verifier exists for this rule")
     try:
-        origin, pinned = scanguard.check_target(url, resolver)
+        origin, pinned = scanguard.check_target(url, resolver, scope)
         if not scanguard.in_scope(url, origin):
             return Result("inconclusive", "the URL is outside the target origin")
-        target = Target(origin, pinned, lambda: scanguard.recheck(origin, pinned, resolver))
+        public = scanguard.allows_public(origin, scope)
+        target = Target(origin, pinned, lambda: scanguard.recheck(origin, pinned, resolver, public))
         target.recheck()
         resp = fetch(target, "GET", url)
     except scanguard.SafetyError as exc:

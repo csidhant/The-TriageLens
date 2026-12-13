@@ -7,6 +7,18 @@
   <p>Did the scanner find the real vulnerabilities, and leave the safe pages alone? Scored against the OWASP Benchmark's own answer key.</p></div>
   {% if view %}<div class="small muted nowrap"><a href="#items">All 200 items</a> · <a href="#details">Run details</a> · <a href="#runs">Run history</a></div>{% endif %}</div>
 
+<details class="panel more" open><summary><b>What is this page?</b></summary>
+  <p class="small">It answers one question: <b>when the scanner tests an app whose answers are already known, how many real vulnerabilities does it find, and how many false alarms does it raise?</b> The app is the <a href="https://owasp.org/www-project-benchmark/" rel="noopener noreferrer">OWASP Benchmark</a>, made deliberately vulnerable by OWASP, which also publishes the answer key: for every test page, whether it really is vulnerable or is safe. 200 of its pages are used (SQL injection, XSS, command injection, path traversal, insecure cookie; 20 vulnerable and 20 safe of each).</p>
+  <ul class="small">
+    <li><b>TP</b> (true positive): vulnerable, and reported. Correct.</li>
+    <li><b>FN</b> (false negative): vulnerable, but missed.</li>
+    <li><b>FP</b> (false positive): safe, but reported anyway. A false alarm.</li>
+    <li><b>TN</b> (true negative): safe, and not reported. Correct.</li>
+  </ul>
+  <p class="small"><b>Recall</b> is the share of real vulnerabilities found (TP out of TP + FN). The <b>false-positive rate</b> is the share of safe pages wrongly reported (FP out of FP + TN). The rows compare ZAP alone, the framework, and the framework with the AI step.</p>
+  <p class="small muted">You do not need this page for day-to-day scanning. It is the evidence of how good the scanner is: a normal scan of Juice Shop has no answer key, so it can never tell you what was missed. Triage accuracy is a different question (were already-reported findings judged correctly?) and has its own page.</p>
+</details>
+
 {% if running %}
 <div class="panel"><h3>Run {{ running['id'] }} in progress</h3>
   <p class="small">{{ running['spec'] }} · started {{ running['started_at'][:16]|replace('T', ' ') }} UTC by {{ running['started_by'] }} · {{ running['phase'] or 'starting' }} · {{ running['progress'] }}%</p>

@@ -419,7 +419,7 @@ def test_scan_routes_roles_audit_and_flow(env, tmp_path):
     assert c.get("/scans").status_code == 302
     sign_in(c, users)
     page = c.get("/scans").get_data(as_text=True)
-    assert "Lab targets only" in page and "New scan" in page
+    assert "Only targets in scope" in page and "New scan" in page
     r = _post(c, "/scans/start", target="http://example.com/", profile="quick", confirm="yes")
     assert r.status_code == 302
     assert "not on the lab allowlist" in c.get("/scans").get_data(as_text=True)

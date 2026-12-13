@@ -240,6 +240,12 @@ def create_app(register_db: str | Path = "data/register.db", users_db: str | Pat
         resp.headers["Content-Disposition"] = f'attachment; filename="{name}"'
         return resp
 
+    def _download_bytes(body: bytes, name: str, mime: str):
+        from flask import Response
+        resp = Response(body, mimetype=mime)
+        resp.headers["Content-Disposition"] = f'attachment; filename="{name}"'
+        return resp
+
     def login_required(fn):
         @wraps(fn)
         def wrapper(*a, **kw):
@@ -703,6 +709,24 @@ def create_app(register_db: str | Path = "data/register.db", users_db: str | Pat
         return app.response_class(body, mimetype="application/json",
                                   headers={"Content-Disposition": 'attachment; filename="comparison.json"'})
 
+    @app.route("/compare/retest")
+    @login_required
+    def compare_retest():
+        """Two scans read as a retest (earlier = a, later = b): new, fixed, still open. PDF, CSV or JSON."""
+        from triage import compare as cmpmod
+        from triage import reportpdf
+        q = forms.query(forms.RetestQuery)
+        sa, sb = load_source(q.a), load_source(q.b)
+        if sa is None or sb is None:
+            abort(404)
+        rt = reportpdf.retest(cmpmod.compare(sa[1], sb[1], sa[0], sb[0]))
+        auth.audit(users_conn(), "download", g.user["username"], f"retest {q.a} {q.b} {q.fmt}", remote())
+        if q.fmt == "pdf":
+            return _download_bytes(reportpdf.retest_pdf(rt, g.user["username"]), "retest.pdf", "application/pdf")
+        if q.fmt == "csv":
+            return _download(reportpdf.retest_csv(rt), "retest.csv", "text/csv")
+        return _download(json.dumps(rt, indent=1), "retest.json", "application/json")
+
     @app.route("/accuracy")
     @login_required
     def accuracy_page():
@@ -919,12 +943,20 @@ def create_app(register_db: str | Path = "data/register.db", users_db: str | Pat
         f = scanhistory.parse(raw, g.user["role"] == "admin")
         jobs, total, page = scanhistory.search(scan_conn(), owner(), f, scanhistory.page_of(raw))
         pages = max(1, -(-total // scanhistory.PER_PAGE))
+        from triage import scanauth, standards
+        scope = scans.load_scope(scan_conn())
+        profiles = scancats.startable_profiles()
         return render_template("scans.html", jobs=jobs, f=f, total=total, page=page, pages=pages,
                                states=scanhistory.STATES, severities=scanhistory.SEVERITIES, engines=scanhistory.ENGINES,
-                               profiles=scancats.startable_profiles(),
+                               profiles={k: v for k, v in profiles.items() if not k.startswith("standard:")},
+                               standard_profiles={k: v for k, v in profiles.items() if k.startswith("standard:")},
+                               stds=standards.load(),
                                cats=scancats.load(), viewer_profiles=scans.USER_PROFILES, label=scancats.profile_label,
                                approved=scans.targets(scan_conn(), owner=owner(), status="approved"),
-                               allow=sorted(safety.lab_allowlist()), json=__import__("json"))
+                               allow=sorted(safety.lab_allowlist()),
+                               scope=sorted(scope.authorised) if g.user["role"] == "admin" else [],
+                               login_methods=scanauth.METHODS, schedules=scans.schedules(scan_conn(), owner()),
+                               json=__import__("json"))
 
     @app.route("/scans/start", methods=["POST"])
     @login_required
@@ -964,17 +996,69 @@ def create_app(register_db: str | Path = "data/register.db", users_db: str | Pat
             forbid("users must pick one of their approved targets")
         if not is_admin and profile not in scans.USER_PROFILES:
             forbid(f"users may start Quick scans only, not {profile[:40]!r}")
+        from triage import scanauth, scanguard
+        from triage.safety import SafetyError
         limits = current_limits()
         try:
+            try:
+                origin = scanguard.parse_origin(url)
+            except SafetyError as exc:
+                raise scans.ScanRefused(str(exc)) from None
+            try:
+                cred = scanauth.build(origin, sf.login_method, **sf.login_kwargs())
+            except scanauth.CredentialError as exc:
+                raise scans.ScanRefused(f"login settings: {exc}") from None
+            excludes = scans.parse_excludes(sf.excludes)
+            if sf.repeat != "none":
+                if t is None:
+                    raise scans.ScanRefused("a repeat scan needs an approved target: pick one from the list")
+                if sf.confirm != "yes":
+                    raise scans.ScanRefused("tick the box to confirm this is a target you own or are authorised to scan")
+                first = _first_run(sf.first_run)
+                sid = scans.add_schedule(scan_conn(), user, t["id"], profile, sf.repeat, first, cred, excludes)
+                auth.audit(users_conn(), "schedule_created", user,
+                           f"schedule #{sid} {sf.repeat} {profile} target #{t['id']}" + (" with login" if cred else ""), remote())
+                flash(f"Schedule #{sid} saved: a {scancats.profile_label(profile)} scan of {t['origin']} {sf.repeat}, "
+                      f"first at {first.strftime('%Y-%m-%d %H:%M')} UTC. Each run goes through the same checks as a manual scan.")
+                return redirect(url_for("scans_page"))
             jid = scans.create_job(scan_conn(), user, url, profile, sf.confirm == "yes", limits,
-                                   target_id=t["id"] if t else None)
+                                   target_id=t["id"] if t else None, cred=cred, excludes=excludes)
         except scans.ScanRefused as exc:
             auth.audit(users_conn(), "scan_refused", user, f"{url[:120]} :: {exc}"[:300], remote())
             flash(f"Scan not started: {exc}")
             return redirect(url_for("scans_page"))
-        auth.audit(users_conn(), "scan_start", user, f"job {jid} {profile} {url[:120]}" + (f" target #{t['id']}" if t else ""), remote())
+        auth.audit(users_conn(), "scan_start", user, f"job {jid} {profile} {url[:120]}" + (f" target #{t['id']}" if t else "")
+                   + (f" login {cred.method}" if cred else ""), remote())
         scan_manager().start(jid, limits)
         return redirect(url_for("scan_detail", jid=jid))
+
+    def _first_run(raw: str):
+        """The first run of a schedule: a time the person gave (UTC, 'YYYY-MM-DDTHH:MM'), or now."""
+        from datetime import datetime, timezone
+        from triage import scans
+        if not raw:
+            return datetime.now(timezone.utc)
+        try:
+            return datetime.fromisoformat(raw).replace(tzinfo=timezone.utc)
+        except ValueError:
+            raise scans.ScanRefused("first run: give a date and time") from None
+
+    @app.route("/schedules/<int:sid>", methods=["POST"])
+    @login_required
+    def schedule_action(sid):
+        """Pause, resume or delete a repeat scan (its owner or an admin)."""
+        from triage import scans
+        row = require_owner_or_admin(scans.schedule(scan_conn(), sid), "owner")
+        action = forms.form(forms.ScheduleAction).action
+        if action == "delete":
+            scans.delete_schedule(scan_conn(), sid)
+        elif action in ("pause", "resume"):
+            scans.set_schedule_enabled(scan_conn(), sid, action == "resume")
+        else:
+            abort(400)
+        auth.audit(users_conn(), f"schedule_{action}", g.user["username"], f"schedule #{sid} target #{row['target_id']}", remote())
+        flash(f"Schedule #{sid}: {action}d." if action != "delete" else f"Schedule #{sid} deleted, with its stored login.")
+        return redirect(url_for("scans_page"))
 
     @app.route("/scans/<int:jid>")
     @login_required
@@ -987,9 +1071,12 @@ def create_app(register_db: str | Path = "data/register.db", users_db: str | Pat
         bs = findingtriage.batches(scan_conn(), jid)
         busy = any(b["state"] in ("queued", "running") for b in bs)
         summary = scanreport.build(j, rows, lay, scans.events(scan_conn(), jid)) if j["report_path"] else None
-        from triage import scanhistory
+        from triage import scanhistory, standards
         prev = scanhistory.previous(scan_conn(), j, owner())
+        js = __import__("json")
         return render_template("scan.html", j=j, events=scans.events(scan_conn(), jid), active=j["state"] in scans.ACTIVE_STATES or busy,
+                               tech=js.loads(j["tech_json"] or "[]"), opts=js.loads(j["options_json"] or "{}"),
+                               trend=scanhistory.trend(scan_conn(), j["origin"], owner()), stds=standards.load(),
                                scan_active=j["state"] in scans.ACTIVE_STATES,
                                risk=__import__("json").loads(j["risk_json"]), label=scancats.profile_label(j["profile"]),
                                findings=lay, batches=bs, summary=summary, model=app.config["LLM_MODEL"],
@@ -1069,6 +1156,8 @@ def create_app(register_db: str | Path = "data/register.db", users_db: str | Pat
             if app.config["VERIFY_FETCH"] is not None:
                 kw["fetch"] = app.config["VERIFY_FETCH"]
             kw["resolver"] = app.config["VERIFY_RESOLVER"] or scanguard.resolve
+            from triage import scans as _sc
+            kw["scope"] = _sc.load_scope(scan_conn())
             res = verify.run(r["engine"], r["rule_id"], r["name"], r["url"], **kw)
             findingtriage.add_verifier(scan_conn(), r, res, g.user["username"])
             auth.audit(users_conn(), "verifier_run", g.user["username"], f"scan {jid} finding {fid}: {res.result}", remote())
@@ -1100,7 +1189,43 @@ def create_app(register_db: str | Path = "data/register.db", users_db: str | Pat
             return _download(scanreport.to_sarif(rep, triage_version), f"scan-{jid}.sarif", "application/sarif+json")
         if fmt == "html":
             return _download(scanreport.to_html(rep, g.user["username"]), f"scan-{jid}-report.html", "text/html")
+        if fmt in ("pdf", "exec_pdf"):
+            from triage import reportpdf, scancats
+            js = __import__("json")
+            args = (rep, js.loads(j["options_json"] or "{}"), js.loads(j["tech_json"] or "[]"),
+                    scancats.profile_label(j["profile"]), g.user["username"])
+            if fmt == "pdf":
+                return _download_bytes(reportpdf.technical_pdf(*args), f"scan-{jid}-technical-report.pdf", "application/pdf")
+            return _download_bytes(reportpdf.executive_pdf(*args), f"scan-{jid}-executive-summary.pdf", "application/pdf")
+        if fmt == "csv":
+            from triage import reportpdf
+            return _download(reportpdf.findings_csv(rep), f"scan-{jid}-findings.csv", "text/csv")
         return _download(scanreport.to_markdown(rep, g.user["username"]), f"scan-{jid}-report.md", "text/markdown")
+
+    @app.route("/scans/<int:jid>/compliance")
+    @login_required
+    def scan_compliance(jid):
+        """Findings of one scan grouped by a security standard's items (a mapping, never a compliance verdict)."""
+        from triage import findingtriage, reportpdf, scancats, scanfindings, scanreport, scans, standards
+        j = require_owner_or_admin(scans.job(scan_conn(), jid))
+        if not j["report_path"]:
+            abort(404)
+        q = forms.query(forms.ComplianceQuery)
+        stds = standards.load()
+        key = q.std if q.std in stds else (j["profile"].partition(":")[2] if j["profile"].startswith("standard:") else "owasp_top10_2025")
+        rows = scanfindings.for_job(scan_conn(), jid)
+        rep = scanreport.build(j, rows, findingtriage.layered(scan_conn(), rows), scans.events(scan_conn(), jid))
+        comp = reportpdf.compliance(rep, stds[key])
+        if q.fmt == "html":
+            return render_template("compliance.html", j=j, comp=comp, stds=stds, key=key, label=scancats.profile_label(j["profile"]),
+                                   states=standards.STATES)
+        auth.audit(users_conn(), "download", g.user["username"], f"scan {jid} compliance {key} {q.fmt}", remote())
+        if q.fmt == "pdf":
+            return _download_bytes(reportpdf.compliance_pdf(comp, scancats.profile_label(j["profile"]), g.user["username"]),
+                                   f"scan-{jid}-{key}.pdf", "application/pdf")
+        if q.fmt == "csv":
+            return _download(reportpdf.compliance_csv(comp), f"scan-{jid}-{key}.csv", "text/csv")
+        return _download(reportpdf.compliance_json(comp), f"scan-{jid}-{key}.json", "application/json")
 
     @app.route("/scans/<int:jid>/proposals/<int:pid>", methods=["POST"])
     @admin_required
@@ -1159,7 +1284,8 @@ def create_app(register_db: str | Path = "data/register.db", users_db: str | Pat
         return render_template("targets.html", mine=scans.targets(conn, owner=g.user["username"]),
                                queue=scans.targets(conn, status="pending") if g.user["role"] == "admin" else [],
                                every=scans.targets(conn) if g.user["role"] == "admin" else [],
-                               allow=sorted(safety.lab_allowlist()))
+                               allow=sorted(safety.lab_allowlist()), scope_rows=scans.scope_rows(conn),
+                               scope=scans.load_scope(conn))
 
     @app.route("/targets/new", methods=["POST"])
     @login_required
@@ -1180,7 +1306,45 @@ def create_app(register_db: str | Path = "data/register.db", users_db: str | Pat
         t = scans.target(scan_conn(), tid)
         auth.audit(users_conn(), "target_request", g.user["username"], f"#{tid} {t['origin']} {t['status']}", remote())
         flash(f"Target #{tid} {t['origin']} is {t['status']}."
-              + ("" if t["is_lab"] else " It is not on the lab allowlist, so it cannot be scanned unless the allowlist is changed."))
+              + ("" if t["is_lab"] else " It is not on the lab allowlist or in the authorised scope, so an administrator must "
+                 "add it to the authorised scope before it can be approved.")
+              + (" An administrator must approve it." if t["is_lab"] and t["status"] == "pending" else ""))
+        return redirect(url_for("targets_page"))
+
+    @app.route("/targets/scope", methods=["POST"])
+    @admin_required
+    def scope_add():
+        """Add an address beyond the lab allowlist that an administrator owns or is authorised to test (Option A)."""
+        from triage import scans
+        sf = forms.form(forms.ScopeNew)
+        user = g.user["username"]
+        if sf.confirm != "yes":
+            auth.audit(users_conn(), "scope_refused", user, f"{sf.origin[:120]} :: authorisation not confirmed", remote())
+            flash("Not added: tick the box to confirm you own this address or have permission to test it.")
+            return redirect(url_for("targets_page"))
+        try:
+            sid = scans.add_scope(scan_conn(), sf.origin, user, sf.authorisation, sf.allow_public == "yes")
+        except scans.ScanRefused as exc:
+            auth.audit(users_conn(), "scope_refused", user, f"{sf.origin[:120]} :: {exc}"[:300], remote())
+            flash(f"Not added: {exc}")
+            return redirect(url_for("targets_page"))
+        row = scan_conn().execute("SELECT * FROM authorised_scope WHERE id = ?", (sid,)).fetchone()
+        auth.audit(users_conn(), "scope_added", user, f"#{sid} {row['origin']} public={row['allow_public']} :: "
+                                                      f"{row['authorisation']}"[:300], remote())
+        flash(f"{row['origin']} added to the authorised scope. Targets on it can now be approved and scanned.")
+        return redirect(url_for("targets_page"))
+
+    @app.route("/targets/scope/<int:sid>/revoke", methods=["POST"])
+    @admin_required
+    def scope_revoke(sid):
+        from triage import scans
+        try:
+            origin = scans.revoke_scope(scan_conn(), sid, g.user["username"])
+        except scans.ScanRefused as exc:
+            flash(f"Not changed: {exc}")
+            return redirect(url_for("targets_page"))
+        auth.audit(users_conn(), "scope_revoked", g.user["username"], f"#{sid} {origin}", remote())
+        flash(f"{origin} removed from the authorised scope. New scans of it are refused; its schedules are paused.")
         return redirect(url_for("targets_page"))
 
     @app.route("/targets/<int:tid>/decide", methods=["POST"])
@@ -1430,5 +1594,42 @@ def create_app(register_db: str | Path = "data/register.db", users_db: str | Pat
         # No page (and no links built from the untrusted Host header): plain text only.
         return ("This dashboard only answers on 127.0.0.1 or localhost.", 400,
                 {"Content-Type": "text/plain; charset=utf-8"})
+
+    # ---- repeat scans: a background thread starts due schedules (scans.run_due does every check) -----
+
+    def scheduler_tick() -> list[int]:
+        from triage import scans
+        conn = scans.connect(app.config["SCANS_DB"])
+        uc = auth.connect(app.config["USERS_DB"])
+        try:
+            def may_run(owner, profile):
+                u = auth.get_user(uc, owner)
+                if u is None:
+                    return "the account no longer exists"
+                if not u["active"]:
+                    return "the account is disabled"
+                if u["role"] != "admin" and profile not in scans.USER_PROFILES:
+                    return "the account is no longer an administrator, and users may schedule Quick scans only"
+                return ""
+            return scans.run_due(conn, scan_manager().start, lambda: app.config["SCAN_LIMITS"] or scans.load_limits(conn),
+                                 audit=lambda ev, user, detail: auth.audit(uc, ev, user, detail, "scheduler"),
+                                 may_run=may_run)
+        finally:
+            conn.close()
+            uc.close()
+
+    app.config["SCHEDULER_TICK"] = scheduler_tick
+    if not testing and os.environ.get("TRIAGE_SCHEDULER", "1") != "0":
+        import threading
+
+        def loop():
+            from triage import logs
+            while True:
+                time.sleep(30)
+                try:
+                    scheduler_tick()
+                except Exception as exc:  # noqa: BLE001 - the dashboard keeps running; the next tick retries
+                    logs.event("scheduler.error", "warning", error=str(exc)[:300])
+        threading.Thread(target=loop, name="scan-scheduler", daemon=True).start()
 
     return app

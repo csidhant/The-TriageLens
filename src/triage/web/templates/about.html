@@ -79,8 +79,9 @@
   <tr><td class="mono">categories.py, compare.py, accuracy.py</td><td>Category of each finding; scanner-to-scanner comparison; TP, FP, TN, FN and metrics against the frozen labels</td><td>Extension</td></tr>
   <tr><td class="mono">embed.py, kb.py, rag.py</td><td>Attributed knowledge records, local search index, retrieval-assisted analysis (condition D)</td><td>Extension</td></tr>
   <tr><td class="mono">levels.py, export.py</td><td>Five-level classification, code-written executive summary, Markdown, CSV and HTML downloads</td><td>Extension</td></tr>
-  <tr><td class="mono">scanguard.py, zapapi.py, scans.py</td><td>Dashboard scans of allowlisted lab targets through a local ZAP: DNS pinning, rate limits, stop, history, targets</td><td>Extension</td></tr>
+  <tr><td class="mono">scanguard.py, zapapi.py, scans.py</td><td>Dashboard scans of lab or admin-authorised targets through a local ZAP: DNS pinning, rate limits, stop, history, targets, authorised scope, repeat scans</td><td>Extension</td></tr>
   <tr><td class="mono">categories.yaml, scancats.py, engines/, scanfindings.py, scanadvisor.py</td><td>Category map, scan profiles (Quick, Full, Specific, Custom, AI-Assisted), ZAP and built-in engines, unified findings, AI follow-up proposals</td><td>Extension</td></tr>
+  <tr><td class="mono">scanauth.py, standards.py, standards.yaml, techdetect.py, pdfdoc.py, reportpdf.py</td><td>Scan logins, standard/compliance profiles and views, technology detection, PDF and CSV reports (executive, technical, compliance, retest)</td><td>Extension</td></tr>
   <tr><td class="mono">parsers/upload.py, uploads.py, migrate.py</td><td>Safe upload of ZAP and Burp reports, per-user storage, database migrations</td><td>Extension</td></tr>
   <tr><td class="mono">web/</td><td>This dashboard: accounts, MFA, ownership, views and downloads</td><td>—</td></tr>
 </table></div>
@@ -100,7 +101,8 @@ triage doctor                                  make setup / make start / make do
   <tr><th>Control</th><th>Implementation</th></tr>
   <tr><td>Network exposure</td><td>Listens on 127.0.0.1 only; refuses to start on any other address; answers only to the host names 127.0.0.1 and localhost (blocks DNS-rebinding from a hostile web page)</td></tr>
   <tr><td>Secrets</td><td>Kept outside the project in a file only you can read; MFA secrets encrypted in the database; never written to logs</td></tr>
-  <tr><td>Scan safety</td><td>Lab allowlist, private addresses only, DNS pinned for the whole scan, rate limits and quotas, one scan at a time, refused when free memory is too low</td></tr>
+  <tr><td>Scan safety</td><td>Lab allowlist or an authorised scope recorded by an administrator, private addresses unless marked public, DNS pinned for the whole scan, rate limits and quotas, one scan at a time, refused when free memory is too low</td></tr>
+  <tr><td>Scan logins</td><td>Form, JSON, Basic or session-header login; the secret is encrypted, used only during the scan, then deleted, and redacted from evidence and reports</td></tr>
   <tr><td>Accounts</td><td>Created only by an administrator; temporary password must be changed at first sign-in</td></tr>
   <tr><td>Passwords</td><td>scrypt hashes; at least 12 characters; never stored or logged in clear</td></tr>
   <tr><td>Multi-factor authentication</td><td>TOTP (RFC 6238) with any authenticator app; required for every account; codes cannot be replayed</td></tr>

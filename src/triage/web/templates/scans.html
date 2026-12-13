@@ -2,9 +2,9 @@
 {% block title %}Scans{% endblock %}
 {% block main %}
 <div class="pagehead"><div><h1>Scans</h1>
-  <p>Start an OWASP ZAP scan of an allowlisted lab target. Results are saved as a report file and kept apart from the study register.</p></div></div>
+  <p>Start an OWASP ZAP scan of a target in scope: the lab, or an address an administrator authorised. Results are saved as a report file and kept apart from the study register.</p></div></div>
 
-<div class="notice"><b>Lab targets only.</b> Allowed addresses: {% for a in allow %}<code>{{ a }}</code>{% if not loop.last %}, {% endif %}{% endfor %}. The name must resolve to a loopback or private address, and ZAP must be running on this machine. One scan at a time, with a cool-down and an hourly limit. Everything here is written to the audit log.</div>
+<div class="notice"><b>Only targets in scope.</b> Lab allowlist: {% for a in allow %}<code>{{ a }}</code>{% if not loop.last %}, {% endif %}{% endfor %}.{% if scope %} Authorised by an administrator: {% for a in scope %}<code>{{ a }}</code>{% if not loop.last %}, {% endif %}{% endfor %}.{% endif %} Other addresses (your own VM, a 192.168.x.x machine) can be added on the <a href="{{ url_for('targets_page') }}">Targets</a> page by an administrator who records the authorisation. Names must resolve to a loopback or private address unless the administrator marked the address as an authorised public one. One scan at a time, with a cool-down and an hourly limit. Everything here is written to the audit log.</div>
 
 {% set admin = g.user['role'] == 'admin' %}
 <div class="panel">
@@ -18,19 +18,74 @@
       {% if admin %}<option value="">(type a URL instead)</option>{% endif %}
       {% for t in approved %}<option value="{{ t['id'] }}">#{{ t['id'] }} {{ t['origin'] }}{% if admin and t['owner'] != g.user['username'] %} ({{ t['owner'] }}){% endif %}</option>{% endfor %}
     </select></div>
-    {% if admin %}<div><label for="t">Or target URL</label><input id="t" type="text" name="target" maxlength="300" placeholder="http://127.0.0.1:3000/" spellcheck="false" autocapitalize="none"></div>{% endif %}
-    <div><label for="p">Scan type</label><select id="p" name="profile">{% for k, v in profiles.items() if admin or k in viewer_profiles %}<option value="{{ k }}">{{ v }}</option>{% endfor %}
-      {% if admin %}<option value="custom">Custom: the categories ticked below</option>{% endif %}</select></div>
+    {% if admin %}<div><label for="t">Or target URL / IP</label><input id="t" type="text" name="target" maxlength="300" placeholder="http://192.168.56.10:8080/" spellcheck="false" autocapitalize="none"></div>{% endif %}
+    <div><label for="p">Scan type</label><select id="p" name="profile">
+      <optgroup label="General">{% for k, v in profiles.items() if (admin or k in viewer_profiles) and not k.startswith('specific:') %}<option value="{{ k }}">{{ v }}</option>{% endfor %}
+      {% if admin %}<option value="custom">Custom: the categories ticked below</option>{% endif %}</optgroup>
+      {% if admin %}<optgroup label="Standard / compliance scans">{% for k, v in standard_profiles.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</optgroup>
+      <optgroup label="One category">{% for k, v in profiles.items() if k.startswith('specific:') %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</optgroup>{% endif %}
+    </select></div>
     {% if admin %}<details class="wide"><summary>Categories for a Custom scan (tick 2 to 8)</summary>
       <div class="catgrid">{% for k, c in cats.items() if c.runnable %}<label class="small"><input type="checkbox" name="categories" value="{{ k }}"> {{ c.title }} <span class="muted">({{ c.mode }}{% if c.zap_active %}, attack requests{% endif %})</span></label>{% endfor %}</div>
       <p class="small muted">Assisted-manual categories without automated checks are not listed: {% for k, c in cats.items() if not c.runnable %}{{ c.title }} ({{ c.wstg|join(', ') }}){% if not loop.last %}; {% endif %}{% endfor %}.</p>
+    </details>
+    <details class="wide"><summary>About the standard / compliance scans</summary>
+      <p class="small">A standard scan runs every automated check that the standard's items map to, and the scan page then shows a compliance view grouped by those items (with PDF and CSV). It is a <b>mapping</b>, not a certification: a scan can show problems, not prove that a requirement is met, and items without an automated check are marked "manual testing".</p>
+      <ul class="small">{% for k, sd in stds.items() %}<li><b>{{ sd.label }}</b>: {{ sd.items|length }} items, {{ sd.runnable_categories()|length }} automated categories. {{ sd.note }}</li>{% endfor %}</ul>
     </details>{% endif %}
-    <div><label><input type="checkbox" name="confirm" value="yes"> This is a lab target I am authorised to scan</label></div>
+
+    <details class="wide"><summary>Login (if the site needs one)</summary>
+      <p class="small muted">ZAP will log in and scan as this user. The password or header value is encrypted, used only while the scan runs, then deleted (a repeat scan keeps it, encrypted, until you delete the schedule). It is never shown or written to a log or report. The login URL must be on the target's own address.</p>
+      <div class="row">
+        <div><label for="lm">Login method</label><select id="lm" name="login_method">{% for k, v in login_methods.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+      </div>
+      <fieldset><legend class="small">Login form or login API (form, JSON)</legend><div class="row">
+        <div><label for="lu">Login URL</label><input id="lu" type="text" name="login_url" maxlength="300" placeholder="/login.php or http://127.0.0.1:4280/login.php" spellcheck="false" autocapitalize="none"></div>
+        <div><label for="uf">Username field name</label><input id="uf" type="text" name="username_field" maxlength="60" placeholder="username (JSON: email)" spellcheck="false" autocapitalize="none"></div>
+        <div><label for="pf">Password field name</label><input id="pf" type="text" name="password_field" maxlength="60" placeholder="password" spellcheck="false" autocapitalize="none"></div>
+        <div><label for="li">Logged-in text (shown only when signed in)</label><input id="li" type="text" name="logged_in" maxlength="200" placeholder="Logout"></div>
+        <div><label for="lo">Logged-out text (optional)</label><input id="lo" type="text" name="logged_out" maxlength="200" placeholder="Login"></div>
+        <div><label for="cf">Anti-CSRF field (optional)</label><input id="cf" type="text" name="csrf_field" maxlength="60" placeholder="user_token" spellcheck="false" autocapitalize="none"></div>
+        <div><label for="xf">Extra form fields (optional)</label><input id="xf" type="text" name="extra_fields" maxlength="1200" placeholder="Login=Login" spellcheck="false" autocapitalize="none"></div>
+      </div></fieldset>
+      <fieldset><legend class="small">Username and password (form, JSON, HTTP Basic)</legend><div class="row">
+        <div><label for="lun">Username</label><input id="lun" type="text" name="login_username" maxlength="200" autocomplete="off" spellcheck="false" autocapitalize="none"></div>
+        <div><label for="lpw">Password</label><input id="lpw" type="password" name="login_password" maxlength="500" autocomplete="new-password"></div>
+      </div></fieldset>
+      <fieldset><legend class="small">Session header or cookie (copied from a signed-in browser)</legend><div class="row">
+        <div><label for="hn">Header name</label><input id="hn" type="text" name="header_name" maxlength="60" placeholder="Authorization or Cookie" spellcheck="false" autocapitalize="none"></div>
+        <div class="wide"><label for="hv">Header value</label><input id="hv" type="password" name="header_value" maxlength="4000" placeholder="Bearer eyJ... or session=..." autocomplete="new-password"></div>
+      </div></fieldset>
+    </details>
+
+    <details class="wide"><summary>Exclude paths, repeat scan</summary>
+      <div class="row">
+        <div class="wide"><label for="ex">Paths not to scan (comma-separated)</label><input id="ex" type="text" name="excludes" maxlength="2200" placeholder="/admin, /checkout" spellcheck="false" autocapitalize="none"></div>
+        <div><label for="rp">Repeat</label><select id="rp" name="repeat"><option value="none">No, run once now</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Every 30 days</option></select></div>
+        <div><label for="fr">First run (UTC, empty = now)</label><input id="fr" type="datetime-local" name="first_run"></div>
+      </div>
+      <p class="small muted">A repeat scan needs an approved target from the list. Each run goes through the same scope, quota and one-at-a-time checks as a manual scan; a run that cannot start waits for the next check.</p>
+    </details>
+    <div><label><input type="checkbox" name="confirm" value="yes"> I own this target or am authorised to scan it</label></div>
     <div><button type="submit">Start scan</button></div>
   </form>
   {% if not admin %}<p class="small muted">Users may start Quick scans (spider, passive rules and built-in GET checks; no attack requests) of their own approved targets. Full, Specific, Custom and AI-Assisted scans are for administrators.</p>{% endif %}
   {% endif %}
 </div>
+
+{% if schedules %}
+<h2>Repeat scans</h2>
+<div class="tablewrap"><table>
+  <tr><th>#</th><th>Owner</th><th>Target</th><th>Type</th><th>Every</th><th>Next run (UTC)</th><th>Last</th><th>State</th><th></th></tr>
+  {% for s in schedules %}<tr><td>{{ s['id'] }}</td><td>{{ s['owner'] }}</td><td><code>{{ s['origin'] }}</code></td><td title="{{ label(s['profile']) }}">{{ s['profile'] }}</td>
+    <td>{{ s['every'] }}</td><td class="small">{{ s['next_run'][:16]|replace('T', ' ') }}</td>
+    <td class="small">{% if s['last_job_id'] %}<a href="{{ url_for('scan_detail', jid=s['last_job_id']) }}">scan {{ s['last_job_id'] }}</a>{% endif %} {{ s['last_message'] or '' }}</td>
+    <td>{{ 'on' if s['enabled'] else 'paused' }}</td>
+    <td><form method="post" action="{{ url_for('schedule_action', sid=s['id']) }}" class="inline"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      {% if s['enabled'] %}<button type="submit" name="action" value="pause" class="plain">Pause</button>{% else %}<button type="submit" name="action" value="resume" class="plain">Resume</button>{% endif %}
+      <button type="submit" name="action" value="delete" class="plain">Delete</button></form></td></tr>{% endfor %}
+</table></div>
+{% endif %}
 
 <h2>History</h2>
 <form class="filters" method="get" autocomplete="off">
