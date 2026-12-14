@@ -16,8 +16,10 @@ header rule again, so no credential stays inside ZAP after the job.
 
 from __future__ import annotations
 
+import html
 import re
 import time
+from urllib.parse import urljoin, urldefrag
 
 from triage import scanauth, scancats, scanguard
 from triage.engines.base import Engine, Handle, Target
@@ -33,10 +35,28 @@ ALERT_PAGE = 500
 MAX_PER_RULE = 25         # instances kept per rule (the rest are counted in the log)
 MAX_MESSAGES = 150        # HTTP messages fetched for evidence
 
+MAX_HOPS = 3              # script or meta redirects followed from the first page
+# A page that only sends the browser elsewhere. ZAP's spider does not run scripts, so it stops there.
+_JS_REDIRECT = re.compile(r"""\blocation(?:\.href)?\s{0,5}=\s{0,5}["']([^"'<>\s]{1,300})["']"""
+                          r"""|\blocation\.(?:replace|assign)\(\s{0,5}["']([^"'<>\s]{1,300})["']""")
+_META_REDIRECT = re.compile(r"""<meta\b[^>]{0,200}\bhttp-equiv\s?=\s?["']?refresh\b[^>]{0,200}?\burl\s?=\s?["']?([^"'>\s]{1,300})""", re.I)
+_HAS_LINKS = re.compile(r"<(?:a|form|frame|iframe)\s", re.I)
+
+
+def redirect_target(url: str, body: str) -> str | None:
+    """Where a page without links of its own sends the browser by script or meta refresh, or None."""
+    body = body[:20_000]
+    if _HAS_LINKS.search(body):
+        return None
+    m = _META_REDIRECT.search(body) or _JS_REDIRECT.search(body)
+    if not m:
+        return None
+    return urldefrag(urljoin(url, html.unescape(next(x for x in m.groups() if x))))[0]
+
 
 def exclude_regex(origin: str, path: str) -> str:
     """A ZAP exclude regex for one path prefix on the target (for example /admin)."""
-    return "^" + re.escape(origin.rstrip("/") + "/" + path.strip().lstrip("/")) + ".*$"
+    return "^" + scanguard.origin_regex(origin) + re.escape("/" + path.strip().lstrip("/")) + ".*$"
 
 
 class ZapEngine(Engine):
@@ -136,7 +156,7 @@ class ZapEngine(Engine):
         name = h.state["phases"][h.state["i"]]
         h.phase = name
         h.state["began"] = self.clock()
-        z, o = self.zap, h.target.origin
+        z, o = self.zap, scanguard.plain_origin(h.target.origin)
         uid = (h.state.get("auth") or {}).get("user_id")
         if name == "Spider":
             h.state["sid"] = (z.start_spider_as_user(o, h.state["ctx_id"], uid) if uid is not None
@@ -183,12 +203,39 @@ class ZapEngine(Engine):
             return pct, pct >= 100
         return 100, True
 
+    def _follow_redirect(self, h: Handle) -> bool:
+        """After the spider: if the page it started from only redirects by script, crawl on from there.
+
+        Same rules as the first crawl: the address must be on the target, not excluded, and not seen before."""
+        st, origin = h.state, h.target.origin
+        seen = st.setdefault("starts", [scanguard.plain_origin(origin)])
+        if len(seen) > MAX_HOPS:
+            return False
+        page = next((r for r in self.stored_responses(h) if r.body.strip()                  # ZAP also lists the address without its slash, empty
+                     and r.url.rstrip("/") == seen[-1].rstrip("/")), None)
+        nxt = redirect_target(page.url, page.body) if page else None
+        if not nxt or nxt in seen or not scanguard.in_scope(nxt, origin):
+            return False
+        if any(re.match(x, nxt) for x in (*SAFE_EXCLUDES, *(exclude_regex(origin, p) for p in self.excludes))):
+            h.note("the first page redirects by script to an excluded path; not followed")
+            return False
+        h.target.recheck()
+        seen.append(nxt)
+        uid = (st.get("auth") or {}).get("user_id")
+        st["sid"] = (self.zap.start_spider_as_user(nxt, st["ctx_id"], uid, subtree=False) if uid is not None
+                     else self.zap.start_spider(nxt, st["ctx"], subtree=False))
+        st["began"] = self.clock()
+        h.note(f"the page only redirects by script; crawling on from {nxt[:200]}")
+        return True
+
     def progress(self, h: Handle) -> int:
         if h.done:
             return 100
         if h.state["i"] < 0:
             self._begin(h)
         pct, finished = self._phase_pct(h)
+        if finished and h.phase == "Spider" and self._follow_redirect(h):
+            pct, finished = 50, False
         if finished:
             h.note(f"{h.phase} finished")
             self._begin(h)
@@ -212,7 +259,7 @@ class ZapEngine(Engine):
 
     def discovered_urls(self, h: Handle) -> list[str]:
         try:
-            return [u for u in self.zap.urls(h.target.origin) if scanguard.in_scope(u, h.target.origin)]
+            return [u for u in self.zap.urls(scanguard.zap_base(h.target.origin)) if scanguard.in_scope(u, h.target.origin)]
         except Exception:  # noqa: BLE001 - seeds are optional
             return []
 
@@ -221,7 +268,7 @@ class ZapEngine(Engine):
         from types import SimpleNamespace
         out = []
         try:
-            msgs = self.zap.messages(h.target.origin, 0, limit)
+            msgs = self.zap.messages(scanguard.zap_base(h.target.origin), 0, limit)
         except Exception:  # noqa: BLE001 - a hint only
             return []
         for m in msgs:
@@ -237,7 +284,7 @@ class ZapEngine(Engine):
         z, origin = self.zap, h.target.origin
         raw: list[dict] = []
         while len(raw) < MAX_ALERTS:
-            page = z.alerts(origin, len(raw), min(ALERT_PAGE, MAX_ALERTS - len(raw)))
+            page = z.alerts(scanguard.zap_base(origin), len(raw), min(ALERT_PAGE, MAX_ALERTS - len(raw)))
             raw.extend(page)
             if len(page) < ALERT_PAGE:
                 break
@@ -266,7 +313,7 @@ class ZapEngine(Engine):
             h.note("login by session header: ZAP added it to every request to the target (it keeps no login statistics "
                    "for this method; if the session expired during the scan, later pages were scanned signed out)")
         elif h.state.get("auth") is not None:
-            st = z.auth_stats(origin)
+            st = z.auth_stats(scanguard.plain_origin(origin))
             if st:
                 h.note("login statistics from ZAP: " + ", ".join(f"{k.removeprefix('stats.auth.')} {v}" for k, v in sorted(st.items())))
             else:

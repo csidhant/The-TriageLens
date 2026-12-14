@@ -79,7 +79,7 @@ def test_pages_with_new_parts(app2):
     post_file(admin, ZAP_XML, "z.xml")
     assert "Findings by scanner risk" in admin.get("/uploads/1").get_data(as_text=True)
     sc = admin.get("/scans?state=failed&target=%25&user=alice").get_data(as_text=True)
-    assert "Duration" in sc and "No scans match these filters." in sc
+    assert "No scans match these filters." in sc
     assert admin.get("/scans?state=<x>").status_code == 200
 
 

@@ -221,7 +221,7 @@ def configure_zap(zap, cred: Credential, origin: str, ctx_name: str, ctx_id: str
     try:
         if cred.method == "header":
             rule = f"triagelens-{ctx_name}"
-            zap.add_header_rule(rule, cred.config["header_name"], cred.secret, "^" + re.escape(origin.rstrip("/")) + "(/.*)?$")
+            zap.add_header_rule(rule, cred.config["header_name"], cred.secret, "^" + scanguard.origin_regex(origin) + "(/.*)?$")
             out["rule"] = rule
             return out
         c = cred.config

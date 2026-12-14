@@ -141,7 +141,7 @@ class FakeZap:
             self.calls.append(("delay", delay_ms))
     def spider_get_forms_only(self): self.calls.append(("get_forms_only",))
     def new_context(self, name, origin, excludes=()): self.calls.append(("ctx", origin, tuple(excludes))); return "1"
-    def start_spider(self, url, ctx): self.calls.append(("spider", url)); return "1"
+    def start_spider(self, url, ctx, subtree=True): self.calls.append(("spider", url)); return "1"
     def start_active(self, url, policy=None, context_id=None): self.calls.append(("active", url, policy)); return "2"
     def start_ajax(self, url, ctx, minutes): self.calls.append(("ajax", url, minutes))
     def ajax_running(self): return False
@@ -418,7 +418,7 @@ def test_scan_routes_roles_audit_and_flow(env, tmp_path):
     c = app.test_client()
     assert c.get("/scans").status_code == 302
     sign_in(c, users)
-    page = c.get("/scans").get_data(as_text=True)
+    page = c.get("/scans/new").get_data(as_text=True)
     assert "Only targets in scope" in page and "New scan" in page
     r = _post(c, "/scans/start", target="http://example.com/", profile="quick", confirm="yes")
     assert r.status_code == 302
@@ -436,10 +436,10 @@ def test_scan_routes_roles_audit_and_flow(env, tmp_path):
     assert r.status_code == 302 and "/scans/1" in r.headers["Location"]
     for _ in range(100):
         d = c.get("/scans/1").get_data(as_text=True)
-        if "Done" in d:
+        if "Completed" in d:
             break
         time.sleep(0.05)
-    assert "Done" in d and "import-zap" in d
+    assert "Completed" in d and "never part of the frozen study" in d
     assert scans.job(scans.connect(tmp_path / "s.db"), 1)["error"] is None
     uc = auth.connect(users)
     events = [e["event"] for e in auth.recent_audit(uc)]
@@ -518,7 +518,7 @@ def test_viewer_scans_quick_on_own_approved_target_only(env, tmp_path, monkeypat
     monkeypatch.setattr(scanguard, "resolve", res("127.0.0.1"))
     c = app.test_client()
     sign_in(c, users, "viewer")
-    page = c.get("/scans").get_data(as_text=True)
+    page = c.get("/scans/new").get_data(as_text=True)
     assert "no approved targets" in page and "Request a target" in page
     # free-text URLs are admin-only
     assert _post(c, "/scans/start", target=LAB, profile="quick", confirm="yes").status_code == 403
@@ -528,9 +528,9 @@ def test_viewer_scans_quick_on_own_approved_target_only(env, tmp_path, monkeypat
     conn = scans.connect(tmp_path / "s.db")
     lab, public = [t["id"] for t in sorted(scans.targets(conn, owner="viewer"), key=lambda t: t["id"])]
     assert scans.target(conn, public)["status"] == "pending"
-    page = c.get("/scans").get_data(as_text=True)
-    assert f'<option value="{lab}">' in page and f'<option value="{public}">' not in page
-    assert 'value="full"' not in page and 'value="custom"' not in page and "type a URL" not in page
+    page = c.get("/scans/new").get_data(as_text=True)
+    assert f'<option value="{lab}" selected>' in page and f'<option value="{public}"' not in page
+    assert 'value="full"' not in page and 'value="custom"' not in page and 'name="target"' not in page
     # active / module scans are admin-only, even on an approved lab target
     for prof in ("full", "ai", "specific:security_headers", "custom:cookies,xss"):
         assert _post(c, "/scans/start", target_id=str(lab), profile=prof, confirm="yes").status_code == 403

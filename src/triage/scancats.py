@@ -227,6 +227,24 @@ def profile_label(key: str) -> str:
     return f"{'Specific' if p.kind == 'specific' else 'Custom'}: {titles}" + (" (attack requests)" if p.sends_attacks else " (no attack requests)")
 
 
+def short_label(key: str) -> str:
+    """The name people see in lists and headings ("Full scan", "OWASP Top 10 2025"); profile_label has the detail."""
+    if key in LEGACY_PROFILES:
+        return LEGACY_PROFILES[key]
+    try:
+        p = plan(key)
+    except ValueError:
+        return key
+    if p.kind in ("quick", "full", "ai"):
+        return {"quick": "Quick scan", "full": "Full scan", "ai": "AI-assisted scan"}[p.kind]
+    if p.kind == "standard":
+        from triage import standards
+        return standards.get(key.partition(":")[2]).label
+    if p.kind == "specific":
+        return load()[p.categories[0]].title
+    return f"Custom ({len(p.categories)} categories)"
+
+
 def startable_profiles() -> dict[str, str]:
     """Profile keys a person can pick in the form (custom is built from ticked categories)."""
     from triage import standards

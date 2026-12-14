@@ -110,7 +110,7 @@ automated test in `tests/test_moduleN.py` or the named test files.
 | 5 | AI analysis and five levels | Prompt `rag-2.0` asks separately whether the condition is present and whether exploitation is evidenced. **Classes are decided by code**: Confirmed, Likely, Potential, Needs Manual Verification, False Positive. Confirmed comes only from a deterministic verifier or a person. Three layers kept apart on screen: scanner evidence, AI interpretation ("AI, not verified"), manual verification | `test_module5.py` proves no code path writes Confirmed from model output |
 | 6 | Detection accuracy | Ground truth from the OWASP Benchmark 1.2 authors' own labels (no project-written labels), 200-case subset, frozen by hash; matching rules pre-registered before the run | `test_module6.py`; `docs/preregistration_detection.md` |
 | 7 | Roles and ownership | Roles admin and user. Every route that loads a record by id goes through one helper; another user's record is a 404, admin routes are a 403 and audited | `test_module7.py` (routes enumerated from the app) |
-| 8 | Dashboard | Home page, grouped sidebar with the frozen study under a lock, status chips for model and ZAP, severity colours, SVG charts, no JavaScript | `test_module8.py` |
+| 8 | Dashboard (redesigned 2026-12-14) | Dashboard, three-step New scan form, scan pages with tabs and grouped issues, target cards, short sidebar with the frozen study folded away, scanner and AI status, severity colours, SVG charts, no JavaScript | `test_module8.py` |
 | 9 | Scan history | Search, date, state, severity, engine, target and user filters with pagination, all in SQL with the owner always in the query; "compare with previous scan of this target" | `test_module9.py` (320 filter combinations as each of two users) |
 | 10 | Engineering rules | Numbered SQL migrations with `schema_version`; one pydantic input layer; secrets outside the project and MFA secrets encrypted; structured JSON log; audit of scans, approvals, imports and exports | `test_module10.py` |
 
@@ -121,7 +121,7 @@ automated test in `tests/test_moduleN.py` or the named test files.
 - Easy to run: `./scripts/setup.sh` (one-command install), `triage doctor` / `make doctor` and the admin System
   health page (each problem with its fix), and a launcher that keeps going when the model is offline.
 - Look and feel: one colour system with light and dark themes, colour-coded severities and classes, and a
-  getting-started checklist on Home and a plain-language "How it works" page.
+  getting-started checklist on the Dashboard and a plain-language "How it works" page.
 - Published under the MIT licence; third-party data keeps its own licence (`LICENSE`).
 
 ---
@@ -218,7 +218,7 @@ flowchart TD
     end
     SRC --> GATE
 
-    subgraph ENG["Scan Engines (lab only)"]
+    subgraph ENG["Scan Engines (lab + authorised scope)"]
         ZAP["OWASP ZAP 2.17<br>spider, AJAX spider,<br>passive + active rules"]
         BIN["Built-in Checks<br>headers, cookies, TLS"]
         ADV["AI Advisor<br>proposes follow-up scans"]
@@ -258,7 +258,7 @@ flowchart TD
     UNI --> VER
 
     subgraph OUT["Outputs"]
-        DASH["Dashboard<br>Home, Scans, Findings"]
+        DASH["Dashboard<br>Dashboard, Scans, Findings"]
         REP["Reports<br>HTML, CSV, MD, JSON"]
         CMP["Scanner Comparison"]
         EVA["Detection Accuracy<br>OWASP Benchmark"]

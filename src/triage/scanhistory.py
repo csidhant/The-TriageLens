@@ -6,6 +6,7 @@ checks every value and drops what is not valid (the page says which ones it igno
 """
 from __future__ import annotations
 
+import json
 import re
 import sqlite3
 from dataclasses import dataclass, field
@@ -150,18 +151,32 @@ def previous(conn: sqlite3.Connection, job, owner: str | None):
     return conn.execute(sql, args).fetchone()
 
 
+def severity_of(job) -> dict[str, int]:
+    """Findings per severity of one stored scan, on the common scale (older scans stored the tool's words)."""
+    sev = {s: 0 for s in SEVERITIES}
+    for k, v in json.loads(job["risk_json"] or "{}").items():
+        sev[normalise.severity(k) or "Info"] += int(v)
+    return sev
+
+
+def latest_by_target(conn: sqlite3.Connection, owner: str | None) -> dict[str, dict]:
+    """The newest scan with a result for each target address, and how many scans it has had. `owner` None: all users."""
+    sql = ("SELECT * FROM scan_jobs WHERE report_path IS NOT NULL" + (" AND username = ?" if owner is not None else "")
+           + " ORDER BY id DESC")
+    out: dict[str, dict] = {}
+    for r in conn.execute(sql, [owner] if owner is not None else []):
+        if r["origin"] in out:
+            out[r["origin"]]["scans"] += 1
+        else:
+            out[r["origin"]] = {"id": r["id"], "origin": r["origin"], "created_at": r["created_at"], "profile": r["profile"],
+                                "total": r["alerts"], "severity": severity_of(r), "scans": 1}
+    return out
+
+
 def trend(conn: sqlite3.Connection, origin: str, owner: str | None, limit: int = 12) -> list[dict]:
     """Finished scans of one target, oldest first, with findings per severity (for the trend chart)."""
-    import json
     sql = ("SELECT id, created_at, profile, alerts, risk_json FROM scan_jobs WHERE origin = ? AND report_path IS NOT NULL"
            + (" AND username = ?" if owner is not None else "") + " ORDER BY id DESC LIMIT ?")
     rows = conn.execute(sql, [origin] + ([owner] if owner is not None else []) + [limit]).fetchall()
-    out = []
-    for r in reversed(rows):
-        risk = json.loads(r["risk_json"] or "{}")
-        sev = {s: 0 for s in SEVERITIES}
-        for k, v in risk.items():
-            s = normalise.severity(k) or "Info"
-            sev[s] = sev.get(s, 0) + int(v)
-        out.append({"id": r["id"], "day": r["created_at"][:10], "profile": r["profile"], "total": r["alerts"], "severity": sev})
-    return out
+    return [{"id": r["id"], "day": r["created_at"][:10], "profile": r["profile"], "total": r["alerts"],
+             "severity": severity_of(r)} for r in reversed(rows)]

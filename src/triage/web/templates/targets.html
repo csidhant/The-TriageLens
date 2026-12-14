@@ -1,62 +1,87 @@
 {% extends "base.html" %}
+{% from "_ui.html" import icon, sev_pills, state, when, empty, csrf with context %}
 {% block title %}Targets{% endblock %}
+{% block crumbs %}<b>Targets</b>{% endblock %}
+{% set admin = g.user['role'] == 'admin' %}
 {% block main %}
-<div class="pagehead"><div><h1>Scan targets</h1>
-  <p>Ask for a target before scanning it. Lab addresses are approved at once; anything else waits for an administrator.</p></div></div>
+<div class="pagehead"><div><h1>Targets</h1><p>The websites you may scan. {{ 'Add a site, record who authorised it, then scan it.' if admin else 'Lab addresses are approved at once; others wait for an administrator.' }}</p></div>
+  <div class="actions"><a class="btn" href="#add">{{ icon('plus') }}Add a target</a></div></div>
 
-<div class="notice"><b>Approval never widens what may be scanned.</b> Only addresses in scope can be approved: the lab allowlist ({% for a in allow %}<code>{{ a }}</code>{% if not loop.last %}, {% endif %}{% endfor %}){% if scope.authorised %} and the authorised scope ({% for a in scope.authorised|sort %}<code>{{ a }}</code>{% if not loop.last %}, {% endif %}{% endfor %}){% endif %}. Every scan is checked against the scope again, must resolve to a loopback or private address (unless an administrator marked it as an authorised public address), and has its address pinned. Requests and decisions are written to the audit log.</div>
-
-{% if g.user['role'] == 'admin' %}
-<div class="panel">
-  <h3>Authorised scope (beyond the lab)</h3>
-  <p class="small">Add an address you own or have permission to test, such as your own VM or a machine on 192.168.x.x. Write down who authorised it: this is your record if anyone asks why it was scanned. Scanning systems without permission is a crime in most countries (in the UK, the Computer Misuse Act 1990).</p>
-  <form method="post" action="{{ url_for('scope_add') }}" class="row" autocomplete="off">
-    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-    <div><label for="so">Address (URL, host:port or IP)</label><input id="so" type="text" name="origin" required maxlength="300" placeholder="http://192.168.56.10:8080/" spellcheck="false" autocapitalize="none"></div>
-    <div class="wide"><label for="sa">Authorisation (who, and the reference)</label><input id="sa" type="text" name="authorisation" required maxlength="500" placeholder="My own Metasploitable VM; or: written permission from J. Smith, ticket SEC-142"></div>
-    <div><label><input type="checkbox" name="allow_public" value="yes"> It is a public internet address and I have written permission to test it</label></div>
-    <div><label><input type="checkbox" name="confirm" value="yes"> I own this address or am authorised to test it</label></div>
-    <div><button type="submit">Add to scope</button></div>
-  </form>
-  <div class="tablewrap"><table>
-    <tr><th>#</th><th>Address</th><th>Authorisation</th><th>Public</th><th>Added</th><th>State</th><th></th></tr>
-    {% for r in scope_rows %}<tr><td>{{ r['id'] }}</td><td><code>{{ r['origin'] }}</code></td><td class="small">{{ r['authorisation'] }}</td><td>{{ 'yes' if r['allow_public'] else 'no' }}</td>
-      <td class="small">{{ r['added_by'] }}, {{ r['added_at'][:16]|replace('T', ' ') }}</td>
-      <td>{% if r['active'] %}active{% else %}removed by {{ r['revoked_by'] }} {{ (r['revoked_at'] or '')[:10] }}{% endif %}</td>
-      <td>{% if r['active'] %}<form method="post" action="{{ url_for('scope_revoke', sid=r['id']) }}" class="inline"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button type="submit" class="plain">Remove</button></form>{% endif %}</td></tr>
-    {% else %}<tr><td colspan="7" class="muted">Only the lab allowlist is in scope.</td></tr>{% endfor %}
-  </table></div>
-</div>
+{% if admin and queue %}
+<section class="panel flush attention"><div class="panel-head"><h3>Waiting for a decision</h3></div><div class="scroll"><table class="rows">
+  <tr><th>Address</th><th>Requested by</th><th>In scope</th><th>Requested</th><th></th></tr>
+  {% for t in queue %}<tr><td><span class="strong">{{ t['origin']|site }}</span><br><span class="small muted">{{ t['description'] }}</span></td><td>{{ t['owner'] }}</td>
+    <td>{{ 'yes' if t['is_lab'] else 'no' }}</td><td class="small muted nowrap">{{ when(t['created_at']) }}</td>
+    <td class="right nowrap"><form method="post" action="{{ url_for('targets_decide', tid=t['id']) }}" class="inline">{{ csrf() }}
+      <button type="submit" name="action" value="approve" class="small">Approve</button> <button type="submit" name="action" value="reject" class="plain small">Reject</button></form></td></tr>{% endfor %}
+</table></div></section>
 {% endif %}
 
-<div class="panel">
-  <h3>Request a target</h3>
-  <form method="post" action="{{ url_for('targets_new') }}" class="row" autocomplete="off">
-    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-    <div><label for="o">Address</label><input id="o" type="text" name="origin" required maxlength="300" placeholder="http://127.0.0.1:3000/" spellcheck="false" autocapitalize="none"></div>
-    <div><label for="d">What is it</label><input id="d" type="text" name="description" maxlength="200" placeholder="Juice Shop lab"></div>
-    <div><label><input type="checkbox" name="authorised" value="yes"> I own this target or am authorised to test it</label></div>
-    <div><button type="submit">Request</button></div>
+{% set rows = every if admin else mine %}
+{% if rows %}<div class="cards">
+  {% for t in rows %}{% set l = latest.get(t['origin']) %}
+  <section class="panel card">
+    <div class="card-h"><span class="strong brk">{{ t['origin']|site }}</span>{{ state(t['status']) }}</div>
+    <p class="small muted">{{ t['description'] or 'No description' }}{% if admin %} · {{ t['owner'] }}{% endif %}</p>
+    <div class="card-m">{% if l %}{{ sev_pills(l.severity) }}<span class="small muted">{{ scan_name(l.profile) }}, {{ when(l.created_at)[:10] }}</span>{% else %}<span class="small muted">Not scanned yet</span>{% endif %}</div>
+    <div class="card-f">{% if t['status'] == 'approved' %}<a class="btn small" href="{{ url_for('scan_new', target_id=t['id']) }}">Scan</a>{% endif %}{% if l %}<a class="btn small ghost" href="{{ url_for('scan_detail', jid=l.id) }}">Last result</a><span class="small muted">{{ l.scans }} scan{{ '' if l.scans == 1 else 's' }}</span>{% endif %}</div>
+  </section>{% endfor %}</div>
+{% else %}<div class="panel">{% call empty('target', 'No targets yet', 'Add the first website below.') %}{% endcall %}</div>{% endif %}
+
+<h2 id="add">Add a target</h2>
+<div class="grid {{ 'g2' if admin }}">
+{% if admin %}
+<section class="panel">
+  <h3>A site you own or may test</h3>
+  <form method="post" action="{{ url_for('scope_add') }}" autocomplete="off">{{ csrf() }}
+    <label for="so">Address (URL, host:port or IP)</label><input id="so" type="text" name="origin" required maxlength="300" placeholder="http://192.168.56.10:8080/" spellcheck="false" autocapitalize="none">
+    <label for="sd">Name</label><input id="sd" type="text" name="description" maxlength="200" placeholder="Staging shop">
+    <label for="sa">Who authorised it, and the reference</label><input id="sa" type="text" name="authorisation" required minlength="5" maxlength="500" placeholder="My own VM; or: written permission from J. Smith, ticket SEC-142">
+    <label class="agree"><input type="checkbox" name="allow_public" value="yes"> <span>It is on the public internet and I have written permission</span></label>
+    <label class="agree"><input type="checkbox" name="confirm" value="yes" required> <span>I own this address or am authorised to test it</span></label>
+    <button type="submit">Add target</button>
   </form>
+  <p class="small muted gap">Scanning a system without permission is a crime in most countries (in the UK, the Computer Misuse Act 1990). What you write here is your record.</p>
+</section>
+<section class="panel">
+  <h3>A public practice site</h3>
+  <p class="small">Invicti runs these <a href="{{ practice.SOURCE }}" rel="noopener noreferrer">deliberately vulnerable sites</a> for testing scanners. Other people use them too, so start with a Quick scan.</p>
+  <form method="post" action="{{ url_for('scope_add') }}">{{ csrf() }}
+    <input type="hidden" name="authorisation" value="{{ practice.AUTHORISATION }}"><input type="hidden" name="allow_public" value="yes">
+    <div class="sites">{% for s, added in practice_sites %}<label><input type="radio" name="origin" value="{{ s.url }}" required{{ ' disabled' if added }}><span><b>{{ s.name }}</b>{% if added %} <em>added</em>{% endif %}<small>{{ s.url|replace('http://', '')|trim('/') }} · {{ s.tech }}</small></span></label>{% endfor %}</div>
+    <label class="agree"><input type="checkbox" name="confirm" value="yes" required> <span>I will use it only as its owner allows</span></label>
+    <button type="submit" class="plain">Add practice site</button>
+  </form>
+</section>
+{% endif %}
+<section class="panel">
+  <h3>{{ 'A lab address' if admin else 'Request a target' }}</h3>
+  <form method="post" action="{{ url_for('targets_new') }}" autocomplete="off">{{ csrf() }}
+    <label for="o">Address</label><input id="o" type="text" name="origin" required maxlength="300" placeholder="http://127.0.0.1:3000/" spellcheck="false" autocapitalize="none">
+    <label for="d">Name</label><input id="d" type="text" name="description" maxlength="200" placeholder="Juice Shop lab">
+    <label class="agree"><input type="checkbox" name="authorised" value="yes" required> <span>I own this target or am authorised to test it</span></label>
+    <button type="submit" class="{{ 'plain' if admin }}">{{ 'Add lab target' if admin else 'Request target' }}</button>
+  </form>
+  <p class="small muted gap">Lab addresses: {% for a in allow %}<code>{{ a }}</code> {% endfor %}</p>
+</section>
+{% if admin %}<section class="panel">
+  <h3>How the limits work</h3>
+  <ul class="small tick">
+    <li>Only the lab and the authorised addresses below can be scanned, whoever approves a target.</li>
+    <li>An address must be local or private unless it is marked as an authorised public one.</li>
+    <li>The address is checked again and pinned when each scan starts.</li>
+    <li>Every request and decision is written to the audit log.</li>
+  </ul></section>{% endif %}
 </div>
 
-{% if g.user['role'] == 'admin' %}
-<h2>Waiting for a decision</h2>
-<div class="tablewrap"><table>
-  <tr><th>#</th><th>Requested by</th><th>Address</th><th>Description</th><th>In scope</th><th>Requested</th><th>Decision</th></tr>
-  {% for t in queue %}<tr><td>{{ t['id'] }}</td><td>{{ t['owner'] }}</td><td><code>{{ t['origin'] }}</code></td><td>{{ t['description'] }}</td>
-    <td>{{ 'yes' if t['is_lab'] else 'no' }}</td><td class="small">{{ t['created_at'][:16]|replace('T', ' ') }}</td>
-    <td><form method="post" action="{{ url_for('targets_decide', tid=t['id']) }}" class="inline"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
-      <button type="submit" name="action" value="approve" class="plain">Approve</button> <button type="submit" name="action" value="reject" class="plain">Reject</button></form></td></tr>
-  {% else %}<tr><td colspan="7" class="muted">Nothing waiting.</td></tr>{% endfor %}
-</table></div>
+{% if admin %}
+<section class="panel flush"><div class="panel-head"><h3>Authorised scope</h3><span class="small muted">beyond the lab</span></div><div class="scroll"><table class="rows">
+  <tr><th>Address</th><th>Authorisation</th><th>Public</th><th>Added</th><th>Status</th><th></th></tr>
+  {% for r in scope_rows %}<tr><td class="strong">{{ r['origin']|site }}</td><td class="small">{{ r['authorisation'] }}</td><td>{{ 'yes' if r['allow_public'] else 'no' }}</td>
+    <td class="small muted">{{ r['added_by'] }}, {{ when(r['added_at']) }}</td>
+    <td>{% if r['active'] %}<span class="stt stt-done">Active</span>{% else %}<span class="stt stt-stopped">Removed</span><br><span class="small muted">{{ r['revoked_by'] }} {{ (r['revoked_at'] or '')[:10] }}</span>{% endif %}</td>
+    <td class="right">{% if r['active'] %}<form method="post" action="{{ url_for('scope_revoke', sid=r['id']) }}" class="inline">{{ csrf() }}<button type="submit" class="danger small">Remove</button></form>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="6" class="muted">Only the lab is in scope.</td></tr>{% endfor %}
+</table></div></section>
 {% endif %}
-
-<h2>{{ 'All targets' if g.user['role'] == 'admin' else 'Your targets' }}</h2>
-<div class="tablewrap"><table>
-  <tr><th>#</th><th>Owner</th><th>Address</th><th>Description</th><th>State</th><th>Decided by</th><th>When</th></tr>
-  {% for t in (every if g.user['role'] == 'admin' else mine) %}<tr><td>{{ t['id'] }}</td><td>{{ t['owner'] }}</td><td><code>{{ t['origin'] }}</code></td><td>{{ t['description'] }}</td>
-    <td>{{ t['status'] }}</td><td>{{ t['decided_by'] or '' }}</td><td class="small">{{ (t['decided_at'] or t['created_at'])[:16]|replace('T', ' ') }}</td></tr>
-  {% else %}<tr><td colspan="7" class="muted">No targets yet.</td></tr>{% endfor %}
-</table></div>
 {% endblock %}

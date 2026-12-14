@@ -3,74 +3,84 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% block title %}TriageLens{% endblock %} · Security triage workspace</title>
-<link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='logo.svg') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+<title>{% block title %}Dashboard{% endblock %} · TriageLens</title>
+<link rel="icon" type="image/svg+xml" href="{{ asset('logo.svg') }}">
+<link rel="stylesheet" href="{{ asset('app.css') }}">
 <meta name="color-scheme" content="light dark">
 {% block head %}{% endblock %}
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
 {% block body %}
+{% from "_ui.html" import icon with context %}
+{% set p = request.endpoint %}
+{% set is_admin = g.user and g.user['role'] == 'admin' %}
+{% macro item(ep, label, ic, also=()) %}<a href="{{ url_for(ep) }}" class="{{ 'on' if p == ep or p in also }}"{% if p == ep %} aria-current="page"{% endif %}>{{ icon(ic) }}<span>{{ label }}</span></a>{% endmacro %}
+{% macro sub(ep, label, also=()) %}<a href="{{ url_for(ep) }}" class="{{ 'on' if p == ep or p in also }}"{% if p == ep %} aria-current="page"{% endif %}>{{ label }}</a>{% endmacro %}
 <div class="shell">
+  <input type="checkbox" id="navtoggle" class="sr" aria-label="Show or hide the menu">
   <aside class="side">
-    <a class="brand" href="{{ url_for('home_page') }}"><img src="{{ url_for('static', filename='logo.svg') }}" alt="" width="30" height="30"><div class="brand-text"><b>TriageLens</b><span>Security triage workspace</span></div></a>
-    {% set p = request.endpoint %}
-    <nav class="nav">
+    <a class="brand" href="{{ url_for('home_page') }}"><img src="{{ asset('logo.svg') }}" alt="" width="30" height="30"><div class="brand-text"><b>TriageLens</b><span>Web security scanner</span></div></a>
+    <a class="newscan" href="{{ url_for('scan_new') }}">{{ icon('plus') }}New scan</a>
+    <nav class="nav" aria-label="Main">
       <div class="group">Workspace</div>
-      <a href="{{ url_for('home_page') }}" class="{{ 'on' if p == 'home_page' }}">Home</a>
-      <a href="{{ url_for('scans_page') }}" class="{{ 'on' if p in ('scans_page', 'scan_detail', 'scan_finding') }}">Scans</a>
-      <a href="{{ url_for('targets_page') }}" class="{{ 'on' if p == 'targets_page' }}">Targets</a>
-      <a href="{{ url_for('uploads_page') }}" class="{{ 'on' if p in ('uploads_page', 'upload_detail') }}">Uploaded reports</a>
-      <a href="{{ url_for('compare_page') }}" class="{{ 'on' if p == 'compare_page' }}">Scanner comparison</a>
-      <a href="{{ url_for('triage_page') }}" class="{{ 'on' if p == 'triage_page' }}">Triage summary</a>
-      <a href="{{ url_for('evaluation_page') }}" class="{{ 'on' if p == 'evaluation_page' }}">Detection accuracy</a>
-      <div class="group" title="The v1 study is frozen: these pages read it and never change it"><svg class="lock" viewBox="0 0 10 12" aria-hidden="true"><rect x="1" y="5" width="8" height="6.5" rx="1" fill="currentColor"/><path d="M3 5V3.5a2 2 0 0 1 4 0V5" fill="none" stroke="currentColor" stroke-width="1.3"/></svg> Research · frozen</div>
-      <a href="{{ url_for('overview') }}" class="{{ 'on' if p == 'overview' }}">Overview</a>
-      <a href="{{ url_for('findings') }}" class="{{ 'on' if p in ('findings', 'finding') }}">Findings</a>
-      <a href="{{ url_for('accuracy_page') }}" class="{{ 'on' if p == 'accuracy_page' }}">Triage accuracy</a>
-      <a href="{{ url_for('runs') }}" class="{{ 'on' if p == 'runs' }}">Runs</a>
-      <a href="{{ url_for('results') }}" class="{{ 'on' if p == 'results' }}">Results</a>
-      <a href="{{ url_for('report') }}" class="{{ 'on' if p == 'report' }}">Triage report</a>
-      <div class="group">Knowledge</div>
-      <a href="{{ url_for('knowledge_page') }}" class="{{ 'on' if p == 'knowledge_page' }}">Knowledge base</a>
-      {% if g.user and g.user['role'] == 'admin' %}
-      <div class="group">Admin</div>
-      <a href="{{ url_for('admin_users') }}" class="{{ 'on' if p in ('admin_users', 'admin_user_action', 'admin_user_edit') }}">Users</a>
-      <a href="{{ url_for('admin_audit') }}" class="{{ 'on' if p == 'admin_audit' }}">Audit log</a>
-      <a href="{{ url_for('admin_scan_settings') }}" class="{{ 'on' if p == 'admin_scan_settings' }}">Scan settings</a>
-      <a href="{{ url_for('admin_health') }}" class="{{ 'on' if p == 'admin_health' }}">System health</a>
-      {% endif %}
-      <div class="group">Help</div>
-      <a href="{{ url_for('about') }}" class="{{ 'on' if p == 'about' }}">How it works</a>
-      <a href="{{ url_for('account') }}" class="{{ 'on' if p == 'account' }}">Account</a>
+      {{ item('home_page', 'Dashboard', 'home') }}
+      {{ item('scans_page', 'Scans', 'scan', ('scan_detail', 'scan_finding', 'scan_compliance', 'scan_new')) }}
+      {{ item('targets_page', 'Targets', 'target') }}
+      {{ item('uploads_page', 'Imported reports', 'upload', ('upload_detail',)) }}
+      {{ item('compare_page', 'Compare scans', 'compare') }}
+      {% if is_admin %}
+      {% set ad = ('admin_users', 'admin_user_action', 'admin_user_edit', 'admin_audit', 'admin_scan_settings', 'admin_health') %}
+      <details class="navgroup"{{ ' open' if p in ad }}><summary>{{ icon('shield') }}<span>Administration</span></summary>
+        {{ sub('admin_users', 'Users', ('admin_user_action', 'admin_user_edit')) }}
+        {{ sub('admin_audit', 'Audit log') }}
+        {{ sub('admin_scan_settings', 'Scan settings') }}
+        {{ sub('admin_health', 'System health') }}
+      </details>{% endif %}
+      {% set rs = ('overview', 'findings', 'finding', 'triage_page', 'accuracy_page', 'evaluation_page', 'runs', 'results', 'report', 'knowledge_page') %}
+      <details class="navgroup"{{ ' open' if p in rs }}><summary title="The study behind this tool. The v1 pages are frozen: they read the data and never change it">{{ icon('flask') }}<span>Research · frozen</span></summary>
+        {{ sub('overview', 'Study overview') }}
+        {{ sub('evaluation_page', 'Detection accuracy') }}
+        {{ sub('accuracy_page', 'Triage accuracy') }}
+        {{ sub('triage_page', 'Triage summary') }}
+        {{ sub('findings', 'Study findings', ('finding',)) }}
+        {{ sub('runs', 'Runs') }}
+        {{ sub('results', 'Results') }}
+        {{ sub('report', 'Triage report') }}
+        {{ sub('knowledge_page', 'Knowledge base') }}
+      </details>
+      {{ item('about', 'How it works', 'help') }}
     </nav>
-    <div class="who">
-      <form method="post" action="{{ url_for('set_theme') }}" class="themes" aria-label="Theme">
-        <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-        <input type="hidden" name="next" value="{{ request.path }}">
-        {% for t, label in (('light', '☀ Light'), ('dark', '☾ Dark'), ('system', 'Auto')) %}<button type="submit" name="theme" value="{{ t }}" class="{{ 'on' if theme == t }}" aria-pressed="{{ 'true' if theme == t else 'false' }}" title="{{ label }} theme">{{ label }}</button>{% endfor %}
-      </form>
-      Signed in as <b>{{ g.user['username'] }}</b> ({{ g.user['role'] }})<br>
-      <a href="{{ url_for('account') }}">Account</a>
-      <form method="post" action="{{ url_for('logout') }}" class="inline">
-        <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-        · <button class="link" type="submit">Sign out</button>
-      </form>
-    </div>
   </aside>
-  <main id="content" tabindex="-1">
-    {% if chips is defined %}
-    <div class="topbar" aria-label="Status">
-      <span class="chip {{ 'chip-up' if chips.model == 'up' else ('chip-down' if chips.model == 'down' else '') }}">Model: {{ {'up': 'local, reachable', 'down': 'offline'}.get(chips.model, 'not checked') }}</span>
-      <span class="chip {{ 'chip-up' if chips.zap == 'up' else ('chip-down' if chips.zap == 'down' else '') }}">ZAP: {{ {'up': 'running', 'down': 'stopped'}.get(chips.zap, 'not checked') }}</span>
-      <span class="chip chip-study">Study: v1 frozen · prompt v1.0</span>
-      <span class="chip">{{ g.user['username'] }} · {{ g.user['role'] }} · {{ 'MFA on' if g.user['totp_confirmed'] else 'MFA not set' }}</span>
-    </div>
-    {% endif %}
-    {% for m in get_flashed_messages() %}<div class="flash" role="status">{{ m }}</div>{% endfor %}
-    {% block main %}{% endblock %}
-  </main>
+  <div class="page">
+    <header class="topbar">
+      <label for="navtoggle" class="burger">{{ icon('menu') }}<span class="sr">Menu</span></label>
+      <nav class="crumbs" aria-label="Breadcrumb">{% block crumbs %}<b>{{ self.title() }}</b>{% endblock %}</nav>
+      {% if chips is defined %}
+      <div class="chips" aria-label="Status">
+        <span class="chip {{ 'chip-up' if chips.zap == 'up' else ('chip-down' if chips.zap == 'down' else '') }}" title="{{ {'up': 'OWASP ZAP is running: scans can start', 'down': 'OWASP ZAP is not running: start it with make zap-up, then scans can start'}.get(chips.zap, 'OWASP ZAP was not checked') }}">Scanner: {{ {'up': 'ready', 'down': 'offline'}.get(chips.zap, 'not checked') }}</span>
+        <span class="chip {{ 'chip-up' if chips.model == 'up' else ('chip-off' if chips.model == 'down' else '') }}" title="{{ {'up': 'The local AI model is reachable', 'down': 'The local AI model is not reachable: scans still work, AI analysis does not'}.get(chips.model, 'The AI model was not checked') }}">AI model: {{ {'up': 'ready', 'down': 'offline'}.get(chips.model, 'not checked') }}</span>
+      </div>
+      {% endif %}
+      <details class="usermenu"><summary aria-label="Your account menu"><span class="avatar" aria-hidden="true">{{ g.user['username'][:1]|upper }}</span><span class="uname">{{ g.user['username'] }}</span></summary>
+        <div class="menu">
+          <p class="small muted">{{ g.user['username'] }} · {{ g.user['role'] }} · {{ 'MFA on' if g.user['totp_confirmed'] else 'MFA not set' }}</p>
+          <a href="{{ url_for('account') }}">Account and password</a>
+          <form method="post" action="{{ url_for('set_theme') }}" class="themes" aria-label="Theme">
+            <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+            <input type="hidden" name="next" value="{{ request.path }}">
+            {% for t, label in (('light', 'Light'), ('dark', 'Dark'), ('system', 'Auto')) %}<button type="submit" name="theme" value="{{ t }}" class="{{ 'on' if theme == t }}" aria-pressed="{{ 'true' if theme == t else 'false' }}" title="{{ label }} theme">{{ label }}</button>{% endfor %}
+          </form>
+          <p class="small muted">Study: v1 frozen · prompt v1.0</p>
+          <form method="post" action="{{ url_for('logout') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="plain" type="submit">Sign out</button></form>
+        </div>
+      </details>
+    </header>
+    <main id="content" tabindex="-1">
+      {% for m in get_flashed_messages() %}{% set ml = m|lower %}<div class="flash{{ ' flash-bad' if ml.startswith(('scan not', 'not ', 'target not')) or 'refused' in ml }}" role="status">{{ m }}</div>{% endfor %}
+      {% block main %}{% endblock %}
+    </main>
+  </div>
 </div>
 {% endblock %}
 </body>

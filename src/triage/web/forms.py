@@ -200,6 +200,20 @@ class ReportQuery(Form):
     fmt: Choice(("md", "html", "json", "sarif", "pdf", "exec_pdf", "csv"), "md") = "md"
 
 
+SCAN_TABS = ("overview", "issues", "ai", "reports", "tech", "details")
+
+
+class ScanView(Form):
+    tab: Choice(SCAN_TABS, "overview") = "overview"
+
+
+class ScanNewQuery(Form):
+    """Preselects the new-scan form (links from Targets, "Scan again", and a refused attempt)."""
+    target_id: OptInt = None
+    target: Text(300) = ""
+    profile: Text(60) = ""
+
+
 class ComplianceQuery(Form):
     std: Text(60) = ""
     fmt: Choice(("html", "pdf", "csv", "json"), "html") = "html"
@@ -214,6 +228,7 @@ class RetestQuery(Form):
 class ScopeNew(Form):
     origin: Text(300) = ""
     authorisation: Text(500) = ""
+    description: Text(200) = ""
     allow_public: Text(5) = ""
     confirm: Text(5) = ""
 

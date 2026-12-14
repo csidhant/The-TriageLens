@@ -1,113 +1,83 @@
 {% extends "base.html" %}
-{% block title %}Home{% endblock %}
-{% set LV_COLOURS = {'Confirmed': 'var(--lv-confirmed)', 'Likely': 'var(--lv-likely)', 'Potential': 'var(--lv-potential)',
-                     'False Positive': 'var(--lv-fp)', 'Needs Manual Verification': 'var(--lv-nmv)', 'Not analysed': 'var(--lv-none)'} %}
-{% set SEV_COLOURS = {'Critical': 'var(--sev-critical)', 'High': 'var(--sev-high)', 'Medium': 'var(--sev-medium)', 'Low': 'var(--sev-low)',
-                      'Info': 'var(--sev-info)'} %}
+{% from "_ui.html" import icon, sev, sev_pills, state, donut, when, empty, SEVS with context %}
+{% block title %}Dashboard{% endblock %}
+{% block crumbs %}<b>Dashboard</b>{% endblock %}
 {% block main %}
 <div class="pagehead">
-  <div><h1>Home</h1><p>{{ 'Scans and uploads of all users' if scope == 'all users' else 'Your scans and uploads' }}, and the findings that need a person to decide.</p></div>
-  <div class="small muted nowrap"><a href="{{ url_for('scans_page') }}">Start a scan</a> · <a href="{{ url_for('uploads_page') }}">Upload a report</a></div>
+  <div><h1>Dashboard</h1><p>{{ 'Scans and uploads of all users' if scope == 'all users' else 'Your scans and uploads' }}, and the findings that need a person to decide.</p></div>
+  <div class="actions"><a class="btn ghost" href="{{ url_for('uploads_page') }}">{{ icon('upload') }}Import report</a><a class="btn" href="{{ url_for('scan_new') }}">{{ icon('plus') }}New scan</a></div>
 </div>
 
-{% if not s.scans.total or not s.confirmed_by_you %}
-<div class="panel welcome">
-  <h3>Getting started: your first triage in five steps</h3>
-  <p class="small muted">TriageLens scans the practice apps in your own lab (never the internet), asks the local AI for an opinion on each finding, and leaves the final decision to you. <a href="{{ url_for('about') }}">How it works</a></p>
-  <ol class="howto">
-    <li class="{{ 'done' if chips is defined and chips.zap == 'up' }}"><b>Check the status chips</b><span>ZAP must say "running" for scans; the model "reachable" for AI analysis.</span></li>
-    <li class="{{ 'done' if s.scans.total }}"><b>Start a Quick scan</b><span><a href="{{ url_for('scans_page') }}">Scans</a> → choose Juice Shop (127.0.0.1:3000) → Quick. Takes a few minutes, sends no attacks.</span></li>
-    <li class="{{ 'done' if s.findings }}"><b>Open the findings</b><span>When the scan is done, open it to see each finding with its evidence.</span></li>
-    <li class="{{ 'done' if s.findings and s.not_analysed < s.findings }}"><b>Ask the AI</b><span>Press "AI analysis". The AI suggests a class and explains why, quoting the evidence.</span></li>
-    <li class="{{ 'done' if s.confirmed_by_you }}"><b>Decide and export</b><span>Verify a finding with a note, then download the report (HTML, CSV or Markdown).</span></li>
-  </ol>
-</div>
+{% set steps = [(chips is defined and chips.zap == 'up', 'Scanner ready', url_for('about'), 'The green "Scanner: ready" label at the top'),
+                (s.scans.total > 0, 'Run a Quick scan', url_for('scan_new'), 'A few minutes, sends no attacks'),
+                (s.findings > 0, 'Read the issues', url_for('scans_page'), 'Open a finished scan'),
+                (s.findings > 0 and s.not_analysed < s.findings, 'Ask the AI', url_for('scans_page'), 'A second opinion on each issue'),
+                (s.confirmed_by_you > 0, 'Confirm one yourself', url_for('scans_page'), 'You decide, then export the PDF')] %}
+{% set ndone = steps|selectattr(0)|list|length %}
+{% if ndone < 5 %}
+<section class="panel onboard">
+  <div class="onboard-head"><div><h3>Getting started</h3><p class="small muted">Scan your own lab, or an address an administrator has authorised; never the internet at large. <a href="{{ url_for('about') }}">How it works</a></p></div>
+    <span class="small muted nowrap">{{ ndone }} of 5 done</span></div>
+  <ol class="steps5">{% for ok, title, href, hint in steps %}<li class="{{ 'done' if ok }}"><a href="{{ href }}"><i>{% if ok %}{{ icon('check') }}{% else %}{{ loop.index }}{% endif %}</i><span><b>{{ title }}</b><small>{{ hint }}</small></span></a></li>{% endfor %}</ol>
+</section>
 {% endif %}
+
 <div class="grid g4">
-  <div class="stat"><div class="k">Scans run</div><div class="v">{{ s.scans.total }}</div>
-    <div class="s">{{ s.scans.completed }} completed · {{ s.scans.running }} running · {{ s.scans.failed }} failed</div></div>
-  <div class="stat"><div class="k">Open findings</div><div class="v">{{ s.open }}</div>
-    <div class="s">of {{ s.findings }} scan findings · {{ s.not_analysed }} not analysed</div></div>
-  <div class="stat warn"><div class="k">Needs a decision</div><div class="v">{{ s.needs_decision }}</div>
-    <div class="s">classed by the AI or a category rule, not yet verified</div></div>
-  <div class="stat good"><div class="k">Confirmed by you</div><div class="v">{{ s.confirmed_by_you }}</div>
-    <div class="s">your own manual verifications</div></div>
-</div>
-<div class="grid g5">
-  {% for sev in ('Critical', 'High', 'Medium', 'Low', 'Info') %}
-  <div class="stat sevtile-{{ sev }}"><div class="k"><span class="sev-dot sev-{{ sev }}"></span>{{ sev }}</div><div class="v">{{ s.severity_all[sev] }}</div>
-    <div class="s">{{ s.open_by_severity[sev] }} open</div></div>
-  {% endfor %}
+  <a class="stat" href="{{ url_for('scans_page') }}"><div class="k">Scans</div><div class="v">{{ s.scans.total }}</div>
+    <div class="s">{{ s.scans.completed }} completed{% if s.scans.running %} · {{ s.scans.running }} running{% endif %}{% if s.scans.failed %} · {{ s.scans.failed }} failed{% endif %}</div></a>
+  <a class="stat" href="{{ url_for('targets_page') }}"><div class="k">Targets scanned</div><div class="v">{{ latest|length }}</div><div class="s">{{ latest|selectattr('severity.High')|list|length }} with high severity findings</div></a>
+  <a class="stat" href="#decide"><div class="k">Waiting for you</div><div class="v">{{ s.needs_decision }}</div><div class="s">findings that need a decision</div></a>
+  <div class="stat"><div class="k">Confirmed by you</div><div class="v">{{ s.confirmed_by_you }}</div><div class="s">findings you verified yourself</div></div>
 </div>
 
-<div class="grid g2">
-  <div class="panel">
+<div class="grid g-2-1">
+  <section class="panel flush">
+    <div class="panel-head"><h3>Targets: latest scan</h3><a class="small" href="{{ url_for('targets_page') }}">All targets</a></div>
+    {% if latest %}<table class="rows">
+      <tr><th>Target</th><th>Findings</th><th>Last scan</th><th></th></tr>
+      {% for t in latest[:6] %}<tr><td><a class="strong" href="{{ url_for('scan_detail', jid=t.id) }}">{{ t.origin|site|replace('http://', '')|replace('https://', '')|trim('/') }}</a><br><span class="small muted">{{ scan_name(t.profile) }}</span></td>
+        <td>{{ sev_pills(t.severity) }}</td><td class="small muted nowrap">{{ when(t.created_at) }}</td>
+        <td class="right"><a class="small" href="{{ url_for('scan_detail', jid=t.id) }}">Open</a></td></tr>{% endfor %}
+    </table>{% else %}{% call empty('scan', 'No results yet', 'Start a Quick scan to see your first results here.') %}<a class="btn" href="{{ url_for('scan_new') }}">New scan</a>{% endcall %}{% endif %}
+  </section>
+  <section class="panel">
     <h3>Open findings by severity</h3>
-    {% set top = [1] + s.open_by_severity.values()|list %}
-    <svg viewBox="0 0 440 {{ 10 + 5 * 22 }}" role="img" aria-label="Open findings by severity">
-      {% for sev, n in s.open_by_severity.items() %}{% set y = 4 + loop.index0 * 22 %}
-      <text x="0" y="{{ y + 12 }}" font-size="11" fill="currentColor">{{ sev }}</text>
-      <rect x="70" y="{{ y }}" width="{{ n / (top|max) * 300 }}" height="15" fill="{{ SEV_COLOURS[sev] }}"/>
-      <text x="{{ 76 + n / (top|max) * 300 }}" y="{{ y + 12 }}" font-size="11" fill="currentColor">{{ n }}</text>
-      {% endfor %}
-    </svg>
-    {% if s.open_by_category %}
-    <h3>Open findings by category</h3>
-    {% set ctop = [1] + s.open_by_category|map(attribute=1)|list %}
-    <svg viewBox="0 0 440 {{ 6 + s.open_by_category|length * 20 }}" role="img" aria-label="Open findings by category">
-      {% for cat, n in s.open_by_category %}{% set y = 2 + loop.index0 * 20 %}
-      <text x="0" y="{{ y + 12 }}" font-size="11" fill="currentColor">{{ cat|truncate(22, True) }}</text>
-      <rect x="150" y="{{ y }}" width="{{ n / (ctop|max) * 240 }}" height="14" fill="var(--accent)"/>
-      <text x="{{ 156 + n / (ctop|max) * 240 }}" y="{{ y + 11 }}" font-size="11" fill="currentColor">{{ n }}</text>
-      {% endfor %}
-    </svg>
-    {% endif %}
-  </div>
-  <div class="panel">
-    <h3>Class of every scan finding</h3>
-    {% set total = s.levels.values()|sum %}
-    <svg viewBox="0 0 440 22" role="img" aria-label="Final class of every scan finding">
-      {% set ns = namespace(x=0) %}
-      {% for lv, n in s.levels.items() %}{% if n and total %}{% set w = n / total * 440 %}
-      <rect x="{{ ns.x }}" y="2" width="{{ w }}" height="18" fill="{{ LV_COLOURS[lv] }}"><title>{{ lv }}: {{ n }}</title></rect>
-      {% set ns.x = ns.x + w %}{% endif %}{% endfor %}
-      {% if not total %}<rect x="0" y="2" width="440" height="18" fill="var(--track)"/>{% endif %}
-    </svg>
-    <div class="lv-legend">{% for lv, n in s.levels.items() %}<span><i class="lv-{{ lv|replace(' ', '-') }}"></i>{{ lv }} {{ n }}</span>{% endfor %}</div>
-    <p class="small muted gap">Classes are set by code. Confirmed comes only from the deterministic verifier or a person; the AI's classes are advisory.</p>
-    <h3>Uploads</h3>
-    <p>{{ s.uploads.count }} imported report{{ '' if s.uploads.count == 1 else 's' }} · {{ s.uploads.findings }} findings · <a href="{{ url_for('compare_page') }}">compare</a></p>
-  </div>
+    {{ donut(s.open_by_severity, 'Open findings by severity') }}
+    <p class="small muted">Across every stored scan, so repeat scans of a target count again.</p>
+  </section>
 </div>
 
-<h2>Needs a human decision</h2>
-<div class="tablewrap"><table>
-  <tr><th>Severity</th><th>Finding</th><th>Where</th><th>AI class</th><th>Checker</th><th>Scan</th><th></th></tr>
-  {% for d in s.queue %}
-  <tr><td class="nowrap"><span class="sev-dot sev-{{ d.severity }}"></span>{{ d.severity }}</td><td>{{ d.name }}</td>
-    <td class="small">{{ d.url|truncate(60, True) }}{% if d.param %} · {{ d.param }}{% endif %}</td>
-    <td><span class="cls cls-ai cls-{{ d.decision.final|replace(' ', '-') }}">{{ d.decision.final }}</span></td>
-    <td>{% if d.ai and d.ai.checker %}{{ 'pass' if d.ai.checker.passed else 'fail' }}{% else %}—{% endif %}</td>
-    <td>#{{ d.job['id'] }}</td>
-    <td><a href="{{ url_for('scan_finding', jid=d.job['id'], fid=d.id) }}">Verify</a></td></tr>
-  {% else %}
-  <tr><td colspan="7" class="muted">Nothing is waiting. Findings appear here once the AI has analysed them (scan page, "AI analysis") or their category always needs a person, until a verifier or a person decides.</td></tr>
-  {% endfor %}
-</table></div>
-{% if s.needs_decision > s.queue|length %}<p class="small muted">Showing the first {{ s.queue|length }} of {{ s.needs_decision }}, ordered by severity, then Needs Manual Verification, Potential, Likely.</p>{% endif %}
+<section class="panel flush" id="decide">
+  <div class="panel-head"><h3>Needs a human decision</h3><span class="small muted">{% if s.needs_decision > 6 %}Top 6 of {{ s.needs_decision }}, worst first{% endif %}</span></div>
+  {% if s.queue %}<table class="rows">
+    <tr><th>Severity</th><th>Finding</th><th>AI opinion</th><th>Scan</th><th></th></tr>
+    {% for d in s.queue[:6] %}
+    <tr><td>{{ sev(d.severity) }}</td><td><a class="strong" href="{{ url_for('scan_finding', jid=d.job['id'], fid=d.id) }}">{{ d.name }}</a><br><span class="small muted mono">{{ d.url|truncate(70, True) }}{% if d.param %} · {{ d.param }}{% endif %}</span></td>
+      <td><span class="cls cls-ai cls-{{ d.decision.final|replace(' ', '-') }}">{{ d.decision.final }}</span></td>
+      <td class="nowrap"><a href="{{ url_for('scan_detail', jid=d.job['id']) }}">#{{ d.job['id'] }}</a></td>
+      <td class="right"><a class="btn small ghost" href="{{ url_for('scan_finding', jid=d.job['id'], fid=d.id) }}">Review</a></td></tr>
+    {% endfor %}</table>
+  {% else %}{% call empty('check', 'Nothing is waiting', 'Findings appear here after the AI has analysed them, or when their type always needs a person.') %}{% endcall %}{% endif %}
+</section>
 
 <div class="grid g2">
-  <div class="panel">
-    <h3>Recent scans</h3>
-    {% for j in s.recent_scans %}
-    <p class="small"><a href="{{ url_for('scan_detail', jid=j['id']) }}">#{{ j['id'] }}</a> {{ j['origin'] }} · {{ j['profile'] }} · {{ j['state'] }}{% if scope == 'all users' %} · {{ j['username'] }}{% endif %} <span class="muted">{{ j['created_at'] }}</span></p>
-    {% else %}<p class="small muted">No scans yet.</p>{% endfor %}
-  </div>
-  <div class="panel">
-    <h3>Reproducibility</h3>
-    <p class="small">Study: prompt v{{ repro.prompt_versions|join(', ') or '1.0' }} · labels sha256 <code>{{ repro.labels_sha256[:12] }}</code> (frozen)</p>
-    <p class="small">Condition D and scan analysis: prompt {{ repro.rag_prompt }}{% if repro.kb_snapshot %} · knowledge snapshot <code>{{ repro.kb_snapshot[:12] }}</code>{% endif %}</p>
-    {% for name, sha in repro.gt or [] %}<p class="small">Ground truth {{ name }} · sha256 <code>{{ sha[:12] }}</code></p>{% endfor %}
-  </div>
+  <section class="panel flush">
+    <div class="panel-head"><h3>Recent scans</h3><a class="small" href="{{ url_for('scans_page') }}">All scans</a></div>
+    {% if s.recent_scans %}<table class="rows">{% for j in s.recent_scans[:5] %}
+      <tr><td><a class="strong" href="{{ url_for('scan_detail', jid=j['id']) }}">{{ scan_name(j['profile']) }}</a><br><span class="small muted">{{ j['origin']|site }}{% if scope == 'all users' %} · {{ j['username'] }}{% endif %}</span></td>
+        <td>{{ state(j['state']) }}</td><td class="small muted nowrap right">{{ when(j['created_at']) }}</td></tr>{% endfor %}</table>
+    {% else %}<p class="small muted pad">No scans yet.</p>{% endif %}
+  </section>
+  <section class="panel">
+    <h3>Most common problem types</h3>
+    {% if s.open_by_category %}{% set top = s.open_by_category[0][1] or 1 %}
+    <ul class="hbars">{% for cat, n in s.open_by_category[:6] %}<li><span>{{ cat|replace('_', ' ')|capitalize }}</span><svg viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true"><rect width="100" height="6" rx="1" fill="var(--track)"/><rect width="{{ n / top * 100 }}" height="6" rx="1" fill="var(--accent)"/></svg><b>{{ n }}</b></li>{% endfor %}</ul>
+    {% else %}<p class="small muted">Nothing found yet.</p>{% endif %}
+    <details class="more small"><summary>Reproducibility details</summary>
+      <p>Study: prompt v{{ repro.prompt_versions|join(', ') or '1.0' }} · labels sha256 <code>{{ repro.labels_sha256[:12] }}</code> (frozen)</p>
+      <p>Scan analysis: prompt {{ repro.rag_prompt }}{% if repro.kb_snapshot %} · knowledge snapshot <code>{{ repro.kb_snapshot[:12] }}</code>{% endif %}</p>
+      {% for name, sha in repro.gt or [] %}<p>Ground truth {{ name }} · sha256 <code>{{ sha[:12] }}</code></p>{% endfor %}
+    </details>
+  </section>
 </div>
 {% endblock %}

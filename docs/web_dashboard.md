@@ -35,7 +35,10 @@ listen on any address except 127.0.0.1.
 
 | Page | Shows |
 |---|---|
-| Home (Module 8) | The landing page after sign-in: scans run, open findings, findings that need a person to decide, your own manual verifications; open findings by severity and category; the class of every scan finding; the needs-a-decision queue (at most 15, highest severity first); recent scans and uploads. A user sees only their own scans and uploads |
+| Dashboard (`/home`) | The landing page after sign-in: scans, targets, findings that wait for a decision and findings you confirmed; each target's latest result; open findings by severity; the decision queue (top 6); recent scans; common problem types. A user sees only their own scans and uploads |
+| New scan (`/scans/new`) | The three-step scan form: target, depth or security standard, options (login, repeat, skipped paths) |
+| Scan (`/scans/<id>`) | Tabs: Overview, Issues (findings grouped by name, filter by severity), AI analysis, Reports, Technologies, Details and log. `?tab=issues` opens a tab directly |
+| Targets | The sites you may scan with their latest result; admins add sites, pick a public practice site, approve requests and manage the authorised scope |
 | Overview | Counts at each pipeline stage, verdicts against the frozen labels for B and C, cost per answer, the FR7 reproducibility record |
 | Findings | The 50 labelled findings with B and C majority verdicts; filter by label or disagreement |
 | Finding detail | Evidence E1..En, the frozen label and WSTG test, all six model answers, checker result, explanation, quotations, manual check and fix |
@@ -345,3 +348,13 @@ Hints point out possible duplicates (same rule and endpoint), a parameter report
   phone layout without sideways scrolling, print styles.
 - Checked as headless Chromium screenshots of Home, How it works, Scans, Detection accuracy, System health,
   Account and sign-in, in light and dark and at phone width; not in every browser.
+
+## Interface rules (redesign, 2026-12-14)
+
+- No JavaScript. Tabs, severity filters, the scan form's conditional fields and the mobile menu are radio buttons,
+  checkboxes and `<details>` styled with CSS (`:checked`, `:has()`), so they work with the keyboard and under the
+  strict Content-Security-Policy. `:has()` needs Firefox 121, Chrome 105, Safari 15.4 or later.
+- Shared pieces (icons, severity badges, states, donut, empty states) are macros in `templates/_ui.html`.
+- The font (Inter) is served by the dashboard itself; nothing loads from another site.
+- Pages are never cached (`no-store`). Only the style sheet, font and logo are, under a content-hash address.
+- People see scan names ("OWASP Top 10 2025"), not internal keys (`standard:owasp_top10_2025`).

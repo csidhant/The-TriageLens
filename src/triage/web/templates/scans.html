@@ -1,115 +1,57 @@
 {% extends "base.html" %}
+{% from "_ui.html" import icon, sev_pills, state, when, empty with context %}
 {% block title %}Scans{% endblock %}
+{% block crumbs %}<b>Scans</b>{% endblock %}
 {% block main %}
-<div class="pagehead"><div><h1>Scans</h1>
-  <p>Start an OWASP ZAP scan of a target in scope: the lab, or an address an administrator authorised. Results are saved as a report file and kept apart from the study register.</p></div></div>
-
-<div class="notice"><b>Only targets in scope.</b> Lab allowlist: {% for a in allow %}<code>{{ a }}</code>{% if not loop.last %}, {% endif %}{% endfor %}.{% if scope %} Authorised by an administrator: {% for a in scope %}<code>{{ a }}</code>{% if not loop.last %}, {% endif %}{% endfor %}.{% endif %} Other addresses (your own VM, a 192.168.x.x machine) can be added on the <a href="{{ url_for('targets_page') }}">Targets</a> page by an administrator who records the authorisation. Names must resolve to a loopback or private address unless the administrator marked the address as an authorised public one. One scan at a time, with a cool-down and an hourly limit. Everything here is written to the audit log.</div>
-
-{% set admin = g.user['role'] == 'admin' %}
-<div class="panel">
-  <h3>New scan</h3>
-  {% if not admin and not approved %}
-  <p class="muted">You have no approved targets yet. <a href="{{ url_for('targets_page') }}">Request a target</a> first: lab addresses are approved at once.</p>
-  {% else %}
-  <form method="post" action="{{ url_for('scans_start') }}" class="row" autocomplete="off">
-    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-    <div><label for="ti">Approved target</label><select id="ti" name="target_id">
-      {% if admin %}<option value="">(type a URL instead)</option>{% endif %}
-      {% for t in approved %}<option value="{{ t['id'] }}">#{{ t['id'] }} {{ t['origin'] }}{% if admin and t['owner'] != g.user['username'] %} ({{ t['owner'] }}){% endif %}</option>{% endfor %}
-    </select></div>
-    {% if admin %}<div><label for="t">Or target URL / IP</label><input id="t" type="text" name="target" maxlength="300" placeholder="http://192.168.56.10:8080/" spellcheck="false" autocapitalize="none"></div>{% endif %}
-    <div><label for="p">Scan type</label><select id="p" name="profile">
-      <optgroup label="General">{% for k, v in profiles.items() if (admin or k in viewer_profiles) and not k.startswith('specific:') %}<option value="{{ k }}">{{ v }}</option>{% endfor %}
-      {% if admin %}<option value="custom">Custom: the categories ticked below</option>{% endif %}</optgroup>
-      {% if admin %}<optgroup label="Standard / compliance scans">{% for k, v in standard_profiles.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</optgroup>
-      <optgroup label="One category">{% for k, v in profiles.items() if k.startswith('specific:') %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</optgroup>{% endif %}
-    </select></div>
-    {% if admin %}<details class="wide"><summary>Categories for a Custom scan (tick 2 to 8)</summary>
-      <div class="catgrid">{% for k, c in cats.items() if c.runnable %}<label class="small"><input type="checkbox" name="categories" value="{{ k }}"> {{ c.title }} <span class="muted">({{ c.mode }}{% if c.zap_active %}, attack requests{% endif %})</span></label>{% endfor %}</div>
-      <p class="small muted">Assisted-manual categories without automated checks are not listed: {% for k, c in cats.items() if not c.runnable %}{{ c.title }} ({{ c.wstg|join(', ') }}){% if not loop.last %}; {% endif %}{% endfor %}.</p>
-    </details>
-    <details class="wide"><summary>About the standard / compliance scans</summary>
-      <p class="small">A standard scan runs every automated check that the standard's items map to, and the scan page then shows a compliance view grouped by those items (with PDF and CSV). It is a <b>mapping</b>, not a certification: a scan can show problems, not prove that a requirement is met, and items without an automated check are marked "manual testing".</p>
-      <ul class="small">{% for k, sd in stds.items() %}<li><b>{{ sd.label }}</b>: {{ sd.items|length }} items, {{ sd.runnable_categories()|length }} automated categories. {{ sd.note }}</li>{% endfor %}</ul>
-    </details>{% endif %}
-
-    <details class="wide"><summary>Login (if the site needs one)</summary>
-      <p class="small muted">ZAP will log in and scan as this user. The password or header value is encrypted, used only while the scan runs, then deleted (a repeat scan keeps it, encrypted, until you delete the schedule). It is never shown or written to a log or report. The login URL must be on the target's own address.</p>
-      <div class="row">
-        <div><label for="lm">Login method</label><select id="lm" name="login_method">{% for k, v in login_methods.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
-      </div>
-      <fieldset><legend class="small">Login form or login API (form, JSON)</legend><div class="row">
-        <div><label for="lu">Login URL</label><input id="lu" type="text" name="login_url" maxlength="300" placeholder="/login.php or http://127.0.0.1:4280/login.php" spellcheck="false" autocapitalize="none"></div>
-        <div><label for="uf">Username field name</label><input id="uf" type="text" name="username_field" maxlength="60" placeholder="username (JSON: email)" spellcheck="false" autocapitalize="none"></div>
-        <div><label for="pf">Password field name</label><input id="pf" type="text" name="password_field" maxlength="60" placeholder="password" spellcheck="false" autocapitalize="none"></div>
-        <div><label for="li">Logged-in text (shown only when signed in)</label><input id="li" type="text" name="logged_in" maxlength="200" placeholder="Logout"></div>
-        <div><label for="lo">Logged-out text (optional)</label><input id="lo" type="text" name="logged_out" maxlength="200" placeholder="Login"></div>
-        <div><label for="cf">Anti-CSRF field (optional)</label><input id="cf" type="text" name="csrf_field" maxlength="60" placeholder="user_token" spellcheck="false" autocapitalize="none"></div>
-        <div><label for="xf">Extra form fields (optional)</label><input id="xf" type="text" name="extra_fields" maxlength="1200" placeholder="Login=Login" spellcheck="false" autocapitalize="none"></div>
-      </div></fieldset>
-      <fieldset><legend class="small">Username and password (form, JSON, HTTP Basic)</legend><div class="row">
-        <div><label for="lun">Username</label><input id="lun" type="text" name="login_username" maxlength="200" autocomplete="off" spellcheck="false" autocapitalize="none"></div>
-        <div><label for="lpw">Password</label><input id="lpw" type="password" name="login_password" maxlength="500" autocomplete="new-password"></div>
-      </div></fieldset>
-      <fieldset><legend class="small">Session header or cookie (copied from a signed-in browser)</legend><div class="row">
-        <div><label for="hn">Header name</label><input id="hn" type="text" name="header_name" maxlength="60" placeholder="Authorization or Cookie" spellcheck="false" autocapitalize="none"></div>
-        <div class="wide"><label for="hv">Header value</label><input id="hv" type="password" name="header_value" maxlength="4000" placeholder="Bearer eyJ... or session=..." autocomplete="new-password"></div>
-      </div></fieldset>
-    </details>
-
-    <details class="wide"><summary>Exclude paths, repeat scan</summary>
-      <div class="row">
-        <div class="wide"><label for="ex">Paths not to scan (comma-separated)</label><input id="ex" type="text" name="excludes" maxlength="2200" placeholder="/admin, /checkout" spellcheck="false" autocapitalize="none"></div>
-        <div><label for="rp">Repeat</label><select id="rp" name="repeat"><option value="none">No, run once now</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Every 30 days</option></select></div>
-        <div><label for="fr">First run (UTC, empty = now)</label><input id="fr" type="datetime-local" name="first_run"></div>
-      </div>
-      <p class="small muted">A repeat scan needs an approved target from the list. Each run goes through the same scope, quota and one-at-a-time checks as a manual scan; a run that cannot start waits for the next check.</p>
-    </details>
-    <div><label><input type="checkbox" name="confirm" value="yes"> I own this target or am authorised to scan it</label></div>
-    <div><button type="submit">Start scan</button></div>
-  </form>
-  {% if not admin %}<p class="small muted">Users may start Quick scans (spider, passive rules and built-in GET checks; no attack requests) of their own approved targets. Full, Specific, Custom and AI-Assisted scans are for administrators.</p>{% endif %}
-  {% endif %}
-</div>
+<div class="pagehead"><div><h1>Scans</h1><p>Every scan and its result. Open one to see the issues, get a report or ask the AI.</p></div>
+  <div class="actions"><a class="btn" href="{{ url_for('scan_new') }}">{{ icon('plus') }}New scan</a></div></div>
 
 {% if schedules %}
-<h2>Repeat scans</h2>
-<div class="tablewrap"><table>
-  <tr><th>#</th><th>Owner</th><th>Target</th><th>Type</th><th>Every</th><th>Next run (UTC)</th><th>Last</th><th>State</th><th></th></tr>
-  {% for s in schedules %}<tr><td>{{ s['id'] }}</td><td>{{ s['owner'] }}</td><td><code>{{ s['origin'] }}</code></td><td title="{{ label(s['profile']) }}">{{ s['profile'] }}</td>
-    <td>{{ s['every'] }}</td><td class="small">{{ s['next_run'][:16]|replace('T', ' ') }}</td>
-    <td class="small">{% if s['last_job_id'] %}<a href="{{ url_for('scan_detail', jid=s['last_job_id']) }}">scan {{ s['last_job_id'] }}</a>{% endif %} {{ s['last_message'] or '' }}</td>
-    <td>{{ 'on' if s['enabled'] else 'paused' }}</td>
-    <td><form method="post" action="{{ url_for('schedule_action', sid=s['id']) }}" class="inline"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
-      {% if s['enabled'] %}<button type="submit" name="action" value="pause" class="plain">Pause</button>{% else %}<button type="submit" name="action" value="resume" class="plain">Resume</button>{% endif %}
-      <button type="submit" name="action" value="delete" class="plain">Delete</button></form></td></tr>{% endfor %}
-</table></div>
+<section class="panel flush">
+  <div class="panel-head"><h3>{{ icon('repeat') }}Repeat scans</h3></div>
+  <div class="scroll"><table class="rows">
+  <tr><th>Target</th><th>Scan</th><th>Every</th><th>Next run (UTC)</th><th>Last run</th><th>Status</th><th></th></tr>
+  {% for s in schedules %}<tr><td><span class="strong">{{ s['origin']|site }}</span><br><span class="small muted">{{ s['owner'] }}</span></td><td title="{{ label(s['profile']) }}">{{ scan_name(s['profile']) }}</td>
+    <td>{{ s['every'] }}</td><td class="small nowrap">{{ when(s['next_run']) }}</td>
+    <td class="small">{% if s['last_job_id'] %}<a href="{{ url_for('scan_detail', jid=s['last_job_id']) }}">Scan {{ s['last_job_id'] }}</a>{% endif %} {{ s['last_message'] or '' }}</td>
+    <td><span class="stt {{ 'stt-done' if s['enabled'] else 'stt-stopped' }}">{{ 'On' if s['enabled'] else 'Paused' }}</span></td>
+    <td class="right nowrap"><form method="post" action="{{ url_for('schedule_action', sid=s['id']) }}" class="inline"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      {% if s['enabled'] %}<button type="submit" name="action" value="pause" class="plain small">Pause</button>{% else %}<button type="submit" name="action" value="resume" class="plain small">Resume</button>{% endif %}
+      <button type="submit" name="action" value="delete" class="danger small">Delete</button></form></td></tr>{% endfor %}
+  </table></div>
+</section>
 {% endif %}
 
-<h2>History</h2>
+<h2 class="sr">History</h2>
 <form class="filters" method="get" autocomplete="off">
-  <div><label for="fq">Search</label><input id="fq" type="search" name="q" value="{{ f.q }}" maxlength="100" placeholder="#, target, type, user, error"></div>
-  <div><label for="ff">From</label><input id="ff" type="date" name="from" value="{{ f.date_from }}"></div>
-  <div><label for="fto">To</label><input id="fto" type="date" name="to" value="{{ f.date_to }}"></div>
-  <div><label for="fs">State</label><select id="fs" name="state"><option value="">All</option>
-    {% for s in states %}<option value="{{ s }}" {{ 'selected' if f.state == s }}>{{ s }}</option>{% endfor %}</select></div>
+  <div class="grow"><label for="fq">Search</label><input id="fq" type="search" name="q" value="{{ f.q }}" maxlength="100" placeholder="Target, scan type, user or scan number"></div>
+  <div><label for="fs">Status</label><select id="fs" name="state"><option value="">All</option>
+    {% for s in states %}<option value="{{ s }}" {{ 'selected' if f.state == s }}>{{ {'done': 'Completed'}.get(s, s|capitalize) }}</option>{% endfor %}</select></div>
   <div><label for="fv">Has severity</label><select id="fv" name="severity"><option value="">Any</option>
     {% for s in severities %}<option value="{{ s }}" {{ 'selected' if f.severity == s }}>{{ s }}</option>{% endfor %}</select></div>
-  <div><label for="fe">Engine</label><select id="fe" name="engine"><option value="">Any</option>
-    {% for e in engines %}<option value="{{ e }}" {{ 'selected' if f.engine == e }}>{{ 'ZAP' if e == 'zap' else 'Built-in checks' }}</option>{% endfor %}</select></div>
-  <div><label for="ft">Target contains</label><input id="ft" type="text" name="target" value="{{ f.target }}" maxlength="100"></div>
-  {% if g.user['role'] == 'admin' %}<div><label for="fu">User</label><input id="fu" type="text" name="user" value="{{ f.user }}" maxlength="40"></div>{% endif %}
-  <div><button type="submit" class="plain">Filter</button>{% if f.active() %} <a href="{{ url_for('scans_page') }}">Clear</a>{% endif %}</div>
+  <div><button type="submit" class="plain">Filter</button>{% if f.active() %} <a class="small" href="{{ url_for('scans_page') }}">Clear</a>{% endif %}</div>
+  <details class="wide more"{{ ' open' if f.date_from or f.date_to or f.engine or f.target or f.user }}><summary class="small">More filters</summary><div class="row">
+    <div><label for="ff">From</label><input id="ff" type="date" name="from" value="{{ f.date_from }}"></div>
+    <div><label for="fto">To</label><input id="fto" type="date" name="to" value="{{ f.date_to }}"></div>
+    <div><label for="fe">Found by</label><select id="fe" name="engine"><option value="">Any engine</option>
+      {% for e in engines %}<option value="{{ e }}" {{ 'selected' if f.engine == e }}>{{ 'ZAP' if e == 'zap' else 'Built-in checks' }}</option>{% endfor %}</select></div>
+    <div><label for="ft">Target contains</label><input id="ft" type="text" name="target" value="{{ f.target }}" maxlength="100"></div>
+    {% if g.user['role'] == 'admin' %}<div><label for="fu">User</label><input id="fu" type="text" name="user" value="{{ f.user }}" maxlength="40"></div>{% endif %}
+  </div></details>
 </form>
 {% if f.ignored %}<p class="notice small">Ignored invalid filter value(s): {{ f.ignored|join(', ') }}.</p>{% endif %}
-<p class="small muted">{{ total }} scan{{ '' if total == 1 else 's' }}{% if f.active() %} match{{ 'es' if total == 1 else '' }} the filters{% endif %}{% if pages > 1 %} &middot; page {{ page }} of {{ pages }}{% endif %}. "Has severity" and "Engine" match scans with at least one such finding.</p>
-<div class="tablewrap"><table>
-  <tr><th>#</th><th>Started by</th><th>Target</th><th>Type</th><th>State</th><th class="num">Progress</th><th class="num">Duration</th><th class="num">Alerts</th><th>Created</th></tr>
-  {% for j in jobs %}<tr><td><a href="{{ url_for('scan_detail', jid=j['id']) }}">{{ j['id'] }}</a></td><td>{{ j['username'] }}</td><td>{{ j['origin'] }}</td><td title="{{ label(j['profile']) }}">{{ j['profile'] }}</td>
-    <td>{{ j['state'] }}</td><td class="num">{{ j['progress'] }}%</td><td class="num">{{ scan_duration(j)|dur }}</td><td class="num">{{ j['alerts'] }}</td><td class="small">{{ j['created_at'][:16]|replace('T', ' ') }}</td></tr>
-  {% else %}<tr><td colspan="9" class="muted">{{ 'No scans match these filters.' if f.active() else 'No scans yet.' }}</td></tr>{% endfor %}
+<p class="small muted">{{ total }} scan{{ '' if total == 1 else 's' }}{% if f.active() %} match{{ 'es' if total == 1 else '' }} the filters{% endif %}{% if pages > 1 %} &middot; page {{ page }} of {{ pages }}{% endif %}</p>
+{% if jobs %}
+<div class="tablewrap"><table class="rows">
+  <tr><th>Target</th><th>Scan</th><th>Status</th><th>Findings</th><th class="num">Duration</th><th>Started</th></tr>
+  {% for j in jobs %}<tr><td><a class="strong" href="{{ url_for('scan_detail', jid=j['id']) }}">{{ j['origin']|site }}</a><br><span class="small muted">#{{ j['id'] }} · {{ j['username'] }}</span></td>
+    <td title="{{ label(j['profile']) }}">{{ scan_name(j['profile']) }}</td>
+    <td>{{ state(j['state']) }}{% if j['state'] in ('running', 'stopping') %} <span class="small muted">{{ j['progress'] }}%</span>{% endif %}</td>
+    <td>{% if j['report_path'] %}{{ sev_pills(scan_severity(j)) }}{% else %}<span class="muted">–</span>{% endif %}</td>
+    <td class="num nowrap">{{ scan_duration(j)|dur }}</td><td class="small muted nowrap">{{ when(j['created_at']) }}</td></tr>{% endfor %}
 </table></div>
+{% elif f.active() %}<div class="panel">{% call empty('list', 'No scans match these filters.', 'Try fewer filters.') %}<a class="btn ghost" href="{{ url_for('scans_page') }}">Clear filters</a>{% endcall %}</div>
+{% else %}<div class="panel">{% call empty('scan', 'No scans yet', 'Pick a target and run a Quick scan: it takes a few minutes and sends no attacks.') %}<a class="btn" href="{{ url_for('scan_new') }}">New scan</a>{% endcall %}</div>{% endif %}
 {% if pages > 1 %}<nav class="pager" aria-label="Scan history pages">
   {% if page > 1 %}<a href="{{ url_for('scans_page', page=page - 1, **f.args()) }}">&larr; Newer</a>{% endif %}
   <span class="muted">Page {{ page }} of {{ pages }}</span>

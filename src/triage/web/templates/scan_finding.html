@@ -1,35 +1,27 @@
 {% extends "base.html" %}
+{% from "_ui.html" import icon, sev, when, cls, csrf with context %}
 {% block title %}{{ f['name'] }}{% endblock %}
 {% block head %}{% if busy %}<meta http-equiv="refresh" content="5">{% endif %}{% endblock %}
+{% block crumbs %}<a href="{{ url_for('scans_page') }}">Scans</a><a href="{{ url_for('scan_detail', jid=j['id'], tab='issues') }}">Scan {{ j['id'] }}</a><b>Finding {{ f['id'] }}</b>{% endblock %}
 {% block main %}
 {% set d = f.decision %}
-<div class="pagehead"><div><h1>{{ f['name'] }}</h1>
-  <p class="mono small">{{ f['url'] }}{% if f['param'] %} · param {{ f['param'] }}{% endif %}</p></div>
-  <a class="small" href="{{ url_for('scan_detail', jid=j['id']) }}">Scan {{ j['id'] }}</a></div>
+<div class="pagehead"><div><p class="meta">{{ sev(sevname) }}<span>{{ cats[f['category']].title if f['category'] in cats else f['category'] }}</span></p><h1>{{ f['name'] }}</h1>
+  <p class="mono small brk">{{ f['url'] }}{% if f['param'] %} · param {{ f['param'] }}{% endif %}</p></div></div>
 
-<div class="panel">
-  <p>Final class: <span class="cls cls-{{ d.final|replace(' ', '-') }} {{ 'cls-confirmed' if d.final == 'Confirmed' else ('cls-ai' if d.decided_by == 'AI interpretation' else '') }}">{{ d.final }}</span>
-    <span class="small muted">decided by {{ d.decided_by }}{% if d.who %} ({{ d.who }}, {{ d.when[:16]|replace('T', ' ') }} UTC){% endif %}</span></p>
-  {% for n in d.notes %}<p class="small"><b>Note:</b> {{ n }}</p>{% endfor %}
-  <p class="small muted">Confirmed comes only from a deterministic verifier or a person. The AI's class is advisory.</p>
-</div>
+<div class="split">
+<div>
+{% if f['remediation'] %}<section class="panel"><h3>{{ icon('check') }}How to fix it</h3><p>{{ f['remediation'] }}</p></section>{% endif %}
 
 <div class="layer layer-scanner">
-  <h3>1. Scanner evidence <span class="small muted">(what the tool reported)</span></h3>
-  <dl class="kv small">
-    <dt>Reported by</dt><dd class="mono">{{ f['engine'] }}:{{ f['rule_id'] }}</dd>
-    <dt>Severity / confidence</dt><dd>{{ f['severity'] }} / {{ f['confidence'] or 'unknown' }}</dd>
-    <dt>Category</dt><dd>{{ f['category'] }} ({{ f.category_mode or 'no mode' }})</dd>
-    <dt>CWE / WSTG / Top 10</dt><dd>{{ f['cwe']|join(', ') or '—' }} / {{ f['wstg']|join(', ') or '—' }} / {{ f['owasp_top10']|join(', ') or '—' }}</dd>
-  </dl>
-  {% if f['evidence_match'] %}<p class="small"><b>Matched:</b> <code>{{ f['evidence_match'] }}</code></p>{% endif %}
-  {% if f['evidence_request'] %}<p class="small"><b>Request</b></p><pre>{{ f['evidence_request'] }}</pre>{% endif %}
-  {% if f['evidence_response'] %}<p class="small"><b>Response (excerpt, secrets redacted)</b></p><pre>{{ f['evidence_response'] }}</pre>{% endif %}
-  {% if f['remediation'] %}<p class="small"><b>Scanner's fix advice:</b> {{ f['remediation'] }}</p>{% endif %}
+  <h3>{{ icon('scan') }}Evidence from the scanner</h3>
+  {% if f['evidence_match'] %}<p class="small"><b>Matched:</b> <code class="brk">{{ f['evidence_match'] }}</code></p>{% endif %}
+  {% if f['evidence_request'] %}<details class="more" open><summary><b>Request</b></summary><pre>{{ f['evidence_request'] }}</pre></details>{% endif %}
+  {% if f['evidence_response'] %}<details class="more" open><summary><b>Response</b> <span class="small muted">excerpt, secrets redacted</span></summary><pre>{{ f['evidence_response'] }}</pre></details>{% endif %}
+  {% if not (f['evidence_match'] or f['evidence_request'] or f['evidence_response']) %}<p class="muted">The scanner stored no evidence for this finding.</p>{% endif %}
 </div>
 
 <div class="layer layer-ai">
-  <h3>2. AI interpretation <span class="tag">AI, not verified</span></h3>
+  <h3>{{ icon('spark') }}AI opinion <span class="tag">AI, not verified</span></h3>
   {% if f.injection %}
   <div class="notice warn" role="note">
     <p><b>Possible prompt injection in the evidence.</b> The target's response contains text aimed at an AI, so the AI's class below may have been steered. Judge this finding from the evidence, not the AI's class.</p>
@@ -61,27 +53,42 @@
     <input type="hidden" name="finding" value="{{ f['id'] }}"><button type="submit">{{ 'Analyse again' if f.ai else 'Analyse' }} with {{ model }}</button></form>{% endif %}
 </div>
 
-<div class="layer layer-manual">
-  <h3>3. Verification <span class="small muted">(verifier or person, with who and when)</span></h3>
-  {% if f.verifications %}<div class="tablewrap"><table><tr><th>When (UTC)</th><th>Who</th><th>Kind</th><th>Result</th><th>Detail</th></tr>
-    {% for v in f.verifications %}<tr><td class="small">{{ v.at[:16]|replace('T', ' ') }}</td><td>{{ v.by_user }}</td><td>{{ 'verifier' if v.kind == 'verifier' else 'person' }}</td>
-      <td>{{ v.result|replace('_', ' ') }}</td><td class="small">{{ v.detail }}</td></tr>{% endfor %}</table></div>
-  {% else %}<p class="muted">Not verified.</p>{% endif %}
-  {% if f.verifier %}
-  <form method="post" action="{{ url_for('scan_verify', jid=j['id'], fid=f['id']) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
-    <p class="small">A deterministic verifier exists for this rule ({{ f.verifier }}): one GET to the lab URL, then code checks the response.</p>
-    <button type="submit" name="action" value="verifier">Run verifier</button></form>
-  {% else %}<p class="small muted">No deterministic verifier exists for this rule; only a person can confirm it.</p>{% endif %}
-  <form method="post" action="{{ url_for('scan_verify', jid=j['id'], fid=f['id']) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
-    <p class="small"><label>What I checked (required)<br><textarea name="note" rows="3" cols="70" minlength="10" maxlength="1000" required></textarea></label></p>
-    <button type="submit" name="action" value="genuine">I verified it: genuine</button>
-    <button type="submit" name="action" value="false_positive">I verified it: false positive</button>
-  </form>
+{% if f.hints %}
+<section class="panel"><h3>Related findings</h3>
+<ul class="small">{% for h in f.hints %}<li>{{ h }}</li>{% endfor %}</ul>
+<p class="small muted">Hints only. They do not merge findings or change a class.</p></section>
+{% endif %}
 </div>
 
-{% if f.hints %}
-<h2>Duplicate and related-finding hints</h2>
-<ul class="small">{% for h in f.hints %}<li>{{ h }}</li>{% endfor %}</ul>
-<p class="small muted">Hints only. They do not merge findings or change a class.</p>
-{% endif %}
+<aside class="rail">
+  <section class="panel">
+    <h3>Decision</h3>
+    <p>Final class: {{ cls(d) }}</p>
+    <p class="small muted">decided by {{ d.decided_by }}{% if d.who %} ({{ d.who }}, {{ when(d.when) }} UTC){% endif %}</p>
+    {% for n in d.notes %}<p class="small"><b>Note:</b> {{ n }}</p>{% endfor %}
+  </section>
+  <div class="layer layer-manual">
+    <h3>{{ icon('user') }}Is it real?</h3>
+    <p class="small">Check it yourself, then record what you did. Your name and the time are saved.</p>
+    <form method="post" action="{{ url_for('scan_verify', jid=j['id'], fid=f['id']) }}">{{ csrf() }}
+      <label for="note">What I checked</label><textarea id="note" name="note" rows="3" minlength="10" maxlength="1000" required placeholder="Opened the page and saw no CSP header"></textarea>
+      <div class="two"><button type="submit" name="action" value="genuine">Yes, it is real</button>
+      <button type="submit" name="action" value="false_positive" class="plain">False alarm</button></div>
+    </form>
+    {% if f.verifier %}<form method="post" action="{{ url_for('scan_verify', jid=j['id'], fid=f['id']) }}" class="sep">{{ csrf() }}
+      <p class="small">Or let code check it: one GET request, then a fixed test ({{ f.verifier }}).</p>
+      <button type="submit" name="action" value="verifier" class="plain">Run verifier</button></form>
+    {% else %}<p class="small muted sep">There is no automatic check for this rule; only a person can confirm it.</p>{% endif %}
+    {% if f.verifications %}<h3>History</h3><ul class="hist">{% for v in f.verifications %}<li><b>{{ v.result|replace('_', ' ')|capitalize }}</b> <span class="small muted">{{ 'verifier' if v.kind == 'verifier' else 'person' }} · {{ v.by_user }} · {{ when(v.at) }}</span><br><span class="small">{{ v.detail }}</span></li>{% endfor %}</ul>{% endif %}
+  </div>
+  <section class="panel"><h3>Classification</h3><dl class="kv kv-s small">
+    <dt>Severity</dt><dd>{{ f['severity'] }}</dd>
+    <dt>Confidence</dt><dd>{{ f['confidence'] or 'unknown' }}</dd>
+    <dt>CWE</dt><dd>{{ f['cwe']|join(', ') or '–' }}</dd>
+    <dt>OWASP Top 10</dt><dd>{{ f['owasp_top10']|join(', ') or '–' }}</dd>
+    <dt>OWASP test</dt><dd>{{ f['wstg']|join(', ') or '–' }}</dd>
+    <dt>Found by</dt><dd class="mono">{{ f['engine'] }}:{{ f['rule_id'] }}</dd>
+    <dt>Type</dt><dd>{{ f.category_mode or 'no mode' }}</dd></dl></section>
+</aside>
+</div>
 {% endblock %}

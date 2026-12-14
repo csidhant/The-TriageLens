@@ -149,7 +149,7 @@ class AuthZap(FakeZap):
     def remove_context(self, n): self._c("remove_ctx", n)
     def exclude_from_context(self, n, rx): self._c("exclude", rx)
     def auth_stats(self, origin): return {"stats.auth.success": 3}
-    def start_spider_as_user(self, url, cid, uid): self._c("spider_as", url, uid); return "1"
+    def start_spider_as_user(self, url, cid, uid, subtree=True): self._c("spider_as", url, uid); return "1"
     def start_active_as_user(self, url, cid, uid, policy=None): self._c("active_as", url, uid, policy); return "2"
 
     def messages(self, base, start=0, count=20):
@@ -383,7 +383,7 @@ def _post(c, path, **data):
 def _wait(c, jid):
     import time
     for _ in range(200):
-        if "Done" in c.get(f"/scans/{jid}").get_data(as_text=True):
+        if "Completed" in c.get(f"/scans/{jid}").get_data(as_text=True):
             return
         time.sleep(0.03)
 
@@ -550,5 +550,8 @@ def test_sr17_scope_addresses_are_shown_to_admins_only(web, monkeypatch):
     app, users, admin, alice, tmp = web
     monkeypatch.setattr(scanguard, "resolve", res("192.168.56.10"))
     _post(admin, "/targets/scope", origin=VM, authorisation="my own VirtualBox VM", confirm="yes")
-    assert "192.168.56.10:8080" in admin.get("/scans").get_data(as_text=True)
-    assert "192.168.56.10" not in alice.get("/scans").get_data(as_text=True)
+    _post(alice, "/targets/new", origin=LAB, authorised="yes")            # so alice gets the form, not the empty state
+    for path in ("/scans/new", "/targets"):
+        assert "192.168.56.10:8080" in admin.get(path).get_data(as_text=True), path
+        page = alice.get(path).get_data(as_text=True)
+        assert "192.168.56.10" not in page and "VirtualBox" not in page, path

@@ -61,6 +61,9 @@ def _refuse_entities(data: bytes) -> None:
 
 def _xml_root(data: bytes) -> ET.Element:
     head = data[:4096].lstrip().lower()
+    if head.startswith((b"%pdf", b"pk\x03\x04", b"\xd0\xcf\x11\xe0")):
+        raise UploadError("this is a PDF, Office or zip file, not an XML or JSON report. Export the report from ZAP or Burp "
+                          "as XML or JSON and import that file")
     low = data[:200000].lower()
     dt = low.find(b"<!doctype")
     if b"<!entity" in low or (dt >= 0 and re.search(rb"<!doctype[^>\[]*\b(system|public)\b", low[dt:dt + 2000])):

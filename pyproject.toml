@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "triage"
-version = "0.2.0"
+version = "0.3.0"
 description = "TriageLens: evidence-grounded triage of web scanner findings with a local LLM (UFCE8A-30-3)"
 requires-python = ">=3.11"
 license = "MIT"
@@ -32,7 +32,7 @@ triage = "triage.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-triage = ["categories.yaml", "migrations/*/*.sql"]
+triage = ["categories.yaml", "standards.yaml", "migrations/*/*.sql", "web/templates/*.html", "web/static/*", "web/static/fonts/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

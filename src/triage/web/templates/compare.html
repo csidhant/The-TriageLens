@@ -2,13 +2,20 @@
 {% block title %}Scanner comparison{% endblock %}
 {% block main %}
 <div class="pagehead"><div><h1>Scanner comparison</h1>
-  <p>Both sides are put on one scale (severity Critical to Info, confidence High to Low; a missing CWE is looked up from the alert name). Findings are never matched on the name alone: same CWE or category {{ weights.cwe_or_category }}, same endpoint {{ weights.endpoint }}, same parameter {{ weights.parameter }}, overlapping evidence {{ weights.evidence }}; a pair matches at {{ match_at }} or above.</p></div>
-  <div><a class="button plain" href="{{ url_for('compare_download', **args) }}">Download JSON (all scores)</a>
-  {% if mode == 'pick' and sel_a and sel_b %}<br><span class="small">Retest report (A = earlier, B = later):
-    <a href="{{ url_for('compare_retest', a=sel_a, b=sel_b, fmt='pdf') }}">PDF</a> ·
-    <a href="{{ url_for('compare_retest', a=sel_a, b=sel_b, fmt='csv') }}">CSV</a></span>{% endif %}</div></div>
+  <p>See what two scans or tools have in common, and what only one of them found.</p></div>
+  <div class="actions"><a class="btn ghost" href="{{ url_for('compare_download', **args) }}">Download JSON</a></div></div>
+{% if mode == 'pick' and sel_a and sel_b %}<p class="small">Retest report (A = earlier, B = later): <a href="{{ url_for('compare_retest', a=sel_a, b=sel_b, fmt='pdf') }}">PDF</a> · <a href="{{ url_for('compare_retest', a=sel_a, b=sel_b, fmt='csv') }}">CSV</a></p>{% endif %}
+{% if sources %}
 <form class="filters" method="get">
-  <div><label for="mode">Study register</label>
+  <input type="hidden" name="mode" value="pick">
+  <div><label for="ua">A: scan or import</label><select id="ua" name="a">{% for k, v in sources %}<option value="{{ k }}" {{ 'selected' if sel_a == k }}>{{ v }}</option>{% endfor %}</select></div>
+  <div><label for="ub">B: scan or import</label><select id="ub" name="b">{% for k, v in sources %}<option value="{{ k }}" {{ 'selected' if sel_b == k or (not sel_b and loop.index == 2) }}>{{ v }}</option>{% endfor %}</select></div>
+  <div><button type="submit" class="plain">Compare these</button></div>
+</form>
+<details class="more small how"><summary>How findings are matched</summary><p>Both sides are put on one scale (severity Critical to Info, confidence High to Low; a missing CWE is looked up from the alert name). Findings are never matched on the name alone: same CWE or category {{ weights.cwe_or_category }}, same endpoint {{ weights.endpoint }}, same parameter {{ weights.parameter }}, overlapping evidence {{ weights.evidence }}; a pair matches at {{ match_at }} or above. Live scans and imported reports compare the same way. Pick the same one on both sides to check the matcher: it gives 100% common.</p></details>
+{% endif %}
+<form class="filters" method="get">
+  <div><label for="mode">Or compare the study data</label>
     <select id="mode" name="mode">
       <option value="zap_vs_burp" {{ 'selected' if mode == 'zap_vs_burp' }}>OWASP ZAP vs Burp Suite</option>
       <option value="scanner_vs_C" {{ 'selected' if mode == 'scanner_vs_C' }}>Scanner vs AI (condition C says genuine)</option>
@@ -16,15 +23,6 @@
     </select></div>
   <div><button type="submit" class="plain">Compare</button></div>
 </form>
-{% if sources %}
-<form class="filters" method="get">
-  <input type="hidden" name="mode" value="pick">
-  <div><label for="ua">A: scan or import</label><select id="ua" name="a">{% for k, v in sources %}<option value="{{ k }}" {{ 'selected' if sel_a == k }}>{{ v }}</option>{% endfor %}</select></div>
-  <div><label for="ub">B: scan or import</label><select id="ub" name="b">{% for k, v in sources %}<option value="{{ k }}" {{ 'selected' if sel_b == k }}>{{ v }}</option>{% endfor %}</select></div>
-  <div><button type="submit" class="plain">Compare these</button></div>
-</form>
-<p class="small muted">Live scans and imported reports (ZAP JSON or XML, Burp scan issues or saved items, from the Uploads page) compare the same way. Pick the same one on both sides to check the matcher: it gives 100% common.</p>
-{% endif %}
 {% if mode == 'zap_vs_burp' %}
 <div class="notice">The working set holds {{ nz }} ZAP findings and {{ nb }} Burp findings. Burp Community cannot export scanner issues, so the Burp side here is the manual findings from Burp testing, not a Burp scan. Burp scan reports can be compared after they are imported.</div>
 {% endif %}

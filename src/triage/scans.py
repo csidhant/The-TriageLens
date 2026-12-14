@@ -37,6 +37,7 @@ from triage.safety import SafetyError
 
 DEFAULT_DB = "data/scans.db"
 USER_PROFILES = ("quick",)           # profiles a non-admin user may start (no attack requests)
+FEW_PAGES = 3                        # at or below this, a scan says that it covered little of the site
 VIEWER_PROFILES = USER_PROFILES      # old name, kept for callers
 ACTIVE_STATES = ("queued", "running", "stopping")
 
@@ -429,8 +430,9 @@ def filter_report(data: dict, origin: str) -> tuple[dict, int]:
 
 
 def _excluded(url: str, origin: str, excludes: tuple[str, ...]) -> bool:
-    base = origin.rstrip("/")
-    return any(url.startswith(base + p) for p in excludes)
+    from urllib.parse import urlsplit
+    path = urlsplit(url).path or "/"          # the path only: the host part may or may not name the default port
+    return scanguard.in_scope(url, origin) and any(path.startswith(p) for p in excludes)
 
 
 def _redact_finding(f, cred):
@@ -524,6 +526,12 @@ def execute(conn: sqlite3.Connection, job_id: int, zap, out_dir: str | Path = "d
         drain(zeng, zh)
         early = drive(zeng, zh, 2, 80 if plan.builtin else 95)
         seeds = [u for u in zeng.discovered_urls(zh) if not _excluded(u, origin, excludes)]
+        # robots.txt and sitemap.xml are asked for on every site, so they say nothing about coverage
+        n_pages = len({u.rstrip("/") for u in seeds if not u.endswith(("/robots.txt", "/sitemap.xml"))})
+        opts["pages"] = n_pages
+        _set(conn, job_id, options_json=json.dumps(opts))
+        if n_pages <= FEW_PAGES and not early:
+            event(conn, job_id, f"only {n_pages} address(es) found on the site: this scan covers little of it")
         findings += zeng.results(zh)
         stored = zeng.stored_responses(zh)
         drain(zeng, zh)

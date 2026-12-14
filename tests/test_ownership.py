@@ -76,7 +76,7 @@ def test_scan_history_is_per_user_and_viewers_cannot_start(app2):
     scans.create_job(c, "alice", LAB, "quick", True, resolver=res("127.0.0.1"))
     c.close()
     alice, bob, admin = (client(app, users, n) for n in ("alice", "bob", "admin"))
-    assert "quick" in alice.get("/scans").get_data(as_text=True).split("History")[1]
+    assert "Quick scan" in alice.get("/scans").get_data(as_text=True).split("History")[1]
     assert "No scans yet" in bob.get("/scans").get_data(as_text=True)
     assert alice.get("/scans/1").status_code == 200
     assert bob.get("/scans/1").status_code == 404

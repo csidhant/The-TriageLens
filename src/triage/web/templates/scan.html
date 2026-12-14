@@ -1,54 +1,57 @@
 {% extends "base.html" %}
-{% from "_charts.html" import risk_bars %}
+{% from "_ui.html" import icon, sev as sevb, sev_pills, state, cls, when, donut, empty, csrf, SEVS, SEV_VAR with context %}
 {% block title %}Scan {{ j['id'] }}{% endblock %}
-{% block head %}{% if active %}<meta http-equiv="refresh" content="3">{% endif %}{% endblock %}
+{% block head %}{% if active %}<meta http-equiv="refresh" content="{{ 3 if scan_active else 10 }}">{% endif %}{% endblock %}
+{% block crumbs %}<a href="{{ url_for('scans_page') }}">Scans</a><b>Scan {{ j['id'] }}</b>{% endblock %}
+{% macro rep(fmt, label, cls_='btn ghost') %}<a class="{{ cls_ }}" href="{{ url_for('scan_report', jid=j['id'], fmt=fmt) }}">{{ icon('download') }}{{ label }}</a>{% endmacro %}
 {% block main %}
-<div class="pagehead"><div><h1>Scan {{ j['id'] }}</h1>
-  <p>{{ label }} &middot; {{ j['origin'] }}, started by {{ j['username'] }}{% if j['parent_job_id'] %} (AI proposal from <a href="{{ url_for('scan_detail', jid=j['parent_job_id']) }}">scan {{ j['parent_job_id'] }}</a>){% endif %}. {% if active %}This page refreshes every 3 seconds.{% endif %}</p></div></div>
+<div class="pagehead scanhead"><div>
+  <h1>{{ j['origin']|site }}</h1>
+  <p class="meta">{{ state(j['state']) }}<span title="{{ label }}">{{ scan_name(j['profile']) }}</span><span>{{ when(j['started_at'] or j['created_at']) }} UTC</span><span>{{ scan_duration(j)|dur }}</span>{% if opts.get('pages') is not none %}<span title="Different addresses the crawler found">{{ opts['pages'] }} addresses</span>{% endif %}<span>by {{ j['username'] }}</span>
+    {% if j['parent_job_id'] %}<span>suggested by the AI in <a href="{{ url_for('scan_detail', jid=j['parent_job_id']) }}">scan {{ j['parent_job_id'] }}</a></span>{% endif %}</p></div>
+  <div class="actions">{% if scan_active %}<form method="post" action="{{ url_for('scan_stop', jid=j['id']) }}">{{ csrf() }}<button type="submit" class="danger">Stop scan</button></form>
+    {% else %}<a class="btn ghost" href="{{ url_for('scan_new', target_id=j['target_id'], target=None if j['target_id'] else j['origin'], profile=j['profile']) }}">{{ icon('repeat') }}Scan again</a>{% if summary %}{{ rep('pdf', 'PDF report', 'btn') }}{% endif %}{% endif %}</div></div>
 
-<div class="panel">
-  <p><b>{{ j['state']|capitalize }}</b>{% if j['phase'] %}: {{ j['phase'] }}{% endif %}</p>
-  <svg viewBox="0 0 420 16" role="img" aria-label="Progress {{ j['progress'] }} percent" width="100%" height="16">
-    <rect x="0" y="2" width="400" height="12" rx="3" fill="var(--line, #ddd)"/>
-    <rect x="0" y="2" width="{{ j['progress'] * 4 }}" height="12" rx="3" fill="var(--accent)"/>
-  </svg>
-  <p class="small muted">{{ j['progress'] }}%</p>
-  {% if scan_active %}
-  <form method="post" action="{{ url_for('scan_stop', jid=j['id']) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button type="submit">Stop scan</button></form>
-  {% endif %}
-  <p class="small muted">Duration: {{ scan_duration(j)|dur }}</p>
-  <dl class="config small">
-    <dt>Profile</dt><dd>{{ j['profile'] }} ({{ label }})</dd>
-    <dt>Target</dt><dd>{{ j['origin'] }}{% if pinned %} (pinned to {{ pinned|join(', ') }}){% endif %}</dd>
-    <dt>Created</dt><dd>{{ j['created_at'][:19]|replace('T', ' ') }} UTC</dd>
-    <dt>Started</dt><dd>{{ (j['started_at'] or '')[:19]|replace('T', ' ') or 'not started' }}</dd>
-    <dt>Finished</dt><dd>{{ (j['finished_at'] or '')[:19]|replace('T', ' ') or '-' }}</dd>
-    <dt>In scope through</dt><dd>{{ opts.get('in_scope_by') or 'lab allowlist' }}{% if opts.get('public') %} (authorised public address){% endif %}</dd>
-    <dt>Login</dt><dd>{% set lg = opts.get('login') %}{% if lg %}{% if lg.method in ('form', 'json') %}{{ lg.method }} login at <code>{{ lg.login_url }}</code> as <code>{{ lg.username }}</code> (fields {{ lg.username_field }} / {{ lg.password_field }}{% if lg.logged_in %}; logged-in text "{{ lg.logged_in }}"{% endif %}){% elif lg.method == 'basic' %}HTTP Basic as <code>{{ lg.username }}</code>{% else %}session header <code>{{ lg.header_name }}</code> (value hidden){% endif %}; the secret is deleted when the scan ends{% else %}none (unauthenticated){% endif %}</dd>
-    {% if opts.get('excludes') %}<dt>Excluded paths</dt><dd>{{ opts['excludes']|join(', ') }}</dd>{% endif %}
-    {% if j['schedule_id'] %}<dt>Started by</dt><dd>repeat scan #{{ j['schedule_id'] }}</dd>{% endif %}
-  </dl>
-  {% if prev and j['report_path'] %}<p><a href="{{ url_for('compare_page', mode='pick', a='scan:' ~ prev['id'], b='scan:' ~ j['id']) }}">Compare with the previous scan of this target (#{{ prev['id'] }}, {{ prev['created_at'][:10] }})</a>
-    &middot; Retest report: <a href="{{ url_for('compare_retest', a='scan:' ~ prev['id'], b='scan:' ~ j['id'], fmt='pdf') }}">PDF</a> /
-    <a href="{{ url_for('compare_retest', a='scan:' ~ prev['id'], b='scan:' ~ j['id'], fmt='csv') }}">CSV</a> <span class="small muted">(new, fixed, still open)</span></p>
-  {% elif j['report_path'] %}<p class="small muted">No earlier scan of this target with a result{{ '' if g.user['role'] == 'admin' else ' of yours' }} to compare with.</p>{% endif %}
-  {% if j['error'] %}<div class="notice"><b>Problem:</b> {{ j['error'] }}</div>{% endif %}
-</div>
+{% if scan_active %}
+<section class="panel live">
+  <div class="live-head"><b>{{ j['phase'] or state(j['state']) }}</b><span>{{ j['progress'] }}%</span></div>
+  <svg class="meterbar" viewBox="0 0 100 2" preserveAspectRatio="none" role="img" aria-label="Progress {{ j['progress'] }} percent"><rect width="100" height="2" fill="var(--track)"/><rect width="{{ j['progress'] }}" height="2" fill="var(--accent)"/></svg>
+  <p class="small muted">This page updates by itself every 3 seconds. You can leave it; the scan keeps running.</p>
+  {% if events %}<ol class="log">{% for e in events[:6] %}<li><time>{{ e['at'][11:19] }}</time>{{ e['message'] }}</li>{% endfor %}</ol>{% endif %}
+</section>
+{% endif %}
+{% if j['error'] %}<div class="notice bad"><b>Problem:</b> {{ j['error'] }}</div>{% endif %}
 
-{% if j['report_path'] %}
-<h2>Result</h2>
-<div class="tablewrap"><table>
-  <tr><th>Findings</th>{% for k, v in risk.items() %}<th class="num">{{ k }}</th>{% endfor %}</tr>
-  <tr><td class="num">{{ j['alerts'] }}</td>{% for k, v in risk.items() %}<td class="num">{{ v }}</td>{% endfor %}</tr>
-</table></div>
-{{ risk_bars(risk, "Findings by scanner risk") }}
+{% if not scan_active %}
+<div class="tabs">
+  {% set T = [('overview', 'Overview', none), ('issues', 'Issues', issues|length), ('ai', 'AI analysis', none), ('reports', 'Reports', none), ('tech', 'Technologies', tech|length or none), ('details', 'Details and log', none)] %}
+  {% for k, name, n in T %}<input class="sr" type="radio" name="tab" id="tab-{{ k }}"{{ ' checked' if tab == k }}>{% endfor %}
+  <div class="tabbar">{% for k, name, n in T %}<label for="tab-{{ k }}">{{ name }}{% if n is not none %}<i>{{ n }}</i>{% endif %}</label>{% endfor %}</div>
+
+  <div class="tab" id="p-overview">
+    {% if j['report_path'] %}
+    {% if opts.get('pages') is not none and opts['pages'] <= few_pages %}<div class="notice warn"><b>This scan saw very little of the site</b> ({{ opts['pages'] }} address{{ '' if opts['pages'] == 1 else 'es' }}), so few issues does not mean it is safe. {% if not opts.get('login') %}If the site has a sign-in page, scan again with a login. {% endif %}{% if j['profile'] == 'quick' %}If it is built with JavaScript, a Full scan uses a real browser to explore it.{% endif %}</div>{% endif %}
+    <div class="sevstrip">{% for s in SEVS %}<div class="sevcell sevcell-{{ s }}{{ ' zero' if not sev[s] }}"><b>{{ sev[s] }}</b><span>{{ s }}</span></div>{% endfor %}</div>
+    <div class="grid g-2-1">
+      <section class="panel flush"><div class="panel-head"><h3>Fix these first</h3><label for="tab-issues" class="aslink small">See all {{ issues|length }} issues</label></div>
+        {% if issues %}<table class="rows">{% for g_ in issues[:6] %}<tr><td class="w1">{{ sevb(g_.severity) }}</td><td><a class="strong" href="{{ url_for('scan_finding', jid=j['id'], fid=g_.findings[0]['id']) }}">{{ g_.name }}</a></td><td class="right small muted nowrap">{{ g_.count }} place{{ '' if g_.count == 1 else 's' }}</td></tr>{% endfor %}</table>
+        {% else %}{% call empty('check', 'No issues found', 'This scan type found nothing. That does not prove the site is secure: try a deeper scan.') %}{% endcall %}{% endif %}</section>
+      <section class="panel"><h3>What to do next</h3>
+        <ol class="next">
+          <li><b>Read the issues</b><span>{{ issues|length }} different issues in {{ findings|length }} places.</span></li>
+          <li><b>Get a second opinion</b><span>{% if n_analysed %}The AI has checked {{ n_analysed }} of {{ findings|length }} findings.{% else %}The AI has not looked at this scan yet.{% endif %} <label for="tab-ai" class="aslink">AI analysis</label></span></li>
+          <li><b>Confirm what is real</b><span>Open an issue, check it, record your decision.</span></li>
+          <li><b>Share the report</b><span><label for="tab-reports" class="aslink">PDF, CSV or compliance view</label></span></li>
+        </ol></section>
+    </div>
+    {% if summary %}<section class="panel"><h3>Executive summary</h3><p>{{ summary.executive_summary }}</p><p class="small muted">Written by code from the stored counts, not by a model.</p></section>{% endif %}
 {% if trend|length > 1 %}
-<h3>Trend for this target</h3>
+
 {% set sevs = ['Critical', 'High', 'Medium', 'Low', 'Info'] %}
-{% set cols = {'Critical': '#8c0026', 'High': '#cc2626', 'Medium': '#e68c1a', 'Low': '#3373bf', 'Info': '#808080'} %}
+{% set cols = SEV_VAR %}
 {% set mx = [1] %}{% for t in trend %}{% if mx.append(t.total) %}{% endif %}{% endfor %}
 {% set top = mx|max %}{% set bw = 560 / trend|length %}
-<div class="panel bars">
+<section class="panel bars"><h3>Trend for this target</h3>
 <svg viewBox="0 0 600 190" role="img" aria-label="Findings per severity in the last {{ trend|length }} scans of this target">
   {% for t in trend %}{% set x = 30 + loop.index0 * bw %}{% set ns = namespace(y=160) %}
     {% for s in sevs %}{% set h = t.severity.get(s, 0) / top * 140 %}{% if h > 0 %}<rect x="{{ x + 4 }}" y="{{ ns.y - h }}" width="{{ bw - 8 }}" height="{{ h }}" fill="{{ cols[s] }}"><title>Scan {{ t.id }}: {{ t.severity.get(s, 0) }} {{ s }}</title></rect>{% set ns.y = ns.y - h %}{% endif %}{% endfor %}
@@ -57,85 +60,101 @@
     <text x="{{ x + bw / 2 }}" y="186" font-size="8" text-anchor="middle" fill="currentColor">{{ t.day[5:] }}</text>{% endfor %}
 </svg>
 <p class="small muted">{% for s in sevs %}<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><rect width="10" height="10" rx="2" fill="{{ cols[s] }}"/></svg> {{ s }} {% endfor %}&middot; Last {{ trend|length }} scans of {{ j['origin'] }}{{ '' if g.user['role'] == 'admin' else ' started by you' }}; scans of different types test different things, so compare like with like.</p>
-</div>
+</section>
 {% endif %}
+    {% if prev %}<section class="panel"><h3>Compared with last time</h3>
+      <p><a href="{{ url_for('compare_page', mode='pick', a='scan:' ~ prev['id'], b='scan:' ~ j['id']) }}">Compare with the previous scan of this target (#{{ prev['id'] }}, {{ prev['created_at'][:10] }})</a></p>
+      <p class="small">Retest report (new, fixed, still open): <a href="{{ url_for('compare_retest', a='scan:' ~ prev['id'], b='scan:' ~ j['id'], fmt='pdf') }}">PDF</a> · <a href="{{ url_for('compare_retest', a='scan:' ~ prev['id'], b='scan:' ~ j['id'], fmt='csv') }}">CSV</a></p></section>
+    {% else %}<p class="small muted">No earlier scan of this target with a result{{ '' if g.user['role'] == 'admin' else ' of yours' }} to compare with.</p>{% endif %}
+    {% else %}<div class="panel">{% call empty('alert', 'This scan has no result', 'It ended before a report was saved. The log under "Details and log" says what happened.') %}<a class="btn" href="{{ url_for('scan_new', target_id=j['target_id'], profile=j['profile']) }}">Try again</a>{% endcall %}</div>{% endif %}
+  </div>
 
-{% if tech %}
-<h3>Technologies detected</h3>
-<div class="tablewrap"><table>
-  <tr><th>Technology</th><th>Version</th><th>Type</th><th>Evidence</th></tr>
-  {% for t in tech %}<tr><td>{{ t.name }}</td><td>{{ t.version or '-' }}</td><td>{{ t.category }}</td><td class="small"><code>{{ t.evidence }}</code></td></tr>{% endfor %}
-</table></div>
-<p class="small muted">From headers, cookie names and page markers in responses the scan already received; no extra requests. Fingerprints can be hidden or faked, and versions are not checked against a vulnerability feed.</p>
-{% endif %}
+  <div class="tab" id="p-issues">
+    {% if issues %}
+    <div class="sevfilter" role="radiogroup" aria-label="Show severity">
+      <input class="sr" type="radio" name="sevf" id="sf-all" checked><label for="sf-all">All <i>{{ issues|length }}</i></label>
+      {% for s in SEVS %}{% set n = issues|selectattr('severity', 'equalto', s)|list|length %}{% if n %}<input class="sr" type="radio" name="sevf" id="sf-{{ s }}"><label for="sf-{{ s }}"><span class="sev-dot sev-{{ s }}"></span>{{ s }} <i>{{ n }}</i></label>{% endif %}{% endfor %}
+      <span class="small muted">Click an issue to see every place it was found.</span>
+    </div>
+    {% for g_ in issues %}
+    <details class="issue issue-{{ g_.severity }}">
+      <summary>{{ sevb(g_.severity) }}<span class="issue-t"><b>{{ g_.name }}</b><small>{{ cats[g_.category].title if g_.category in cats else g_.category }}{% for c in g_.cwe[:2] %} · CWE-{{ c|replace('CWE-', '') }}{% endfor %}{% for t in g_.top10[:2] %} · {{ t }}{% endfor %}</small></span>
+        {% if g_.injection %}<span class="tag t-bad" title="The evidence contains text aimed at an AI">possible prompt injection</span>{% endif %}
+        {% for name, n in g_.classes if name != 'Not analysed' %}{% if loop.index <= 2 %}<span class="cls cls-{{ name|replace(' ', '-') }}">{{ name }}{% if n > 1 %} {{ n }}{% endif %}</span>{% endif %}{% endfor %}
+        <span class="issue-n">{{ g_.count }} place{{ '' if g_.count == 1 else 's' }}</span></summary>
+      <div class="issue-b">
+        {% if g_.remediation %}<p class="fix"><b>How to fix:</b> {{ g_.remediation }}</p>{% endif %}
+        <div class="scroll"><table class="rows"><tr><th>Where</th><th>Parameter</th><th>Confidence</th><th>Decision</th><th></th></tr>
+        {% for f in g_.findings %}<tr><td class="small mono brk">{{ f['url'][:160] }}</td><td class="small mono">{{ f['param'] or '–' }}</td><td class="small">{{ f['confidence'] or '–' }}</td>
+          <td>{{ cls(f.decision) }}</td><td class="right"><a class="small nowrap" href="{{ url_for('scan_finding', jid=j['id'], fid=f['id']) }}">Evidence</a></td></tr>{% endfor %}</table></div>
+      </div>
+    </details>{% endfor %}
+    <p class="small muted">Severity and confidence are the scanner's. The decision is "Confirmed" only when a verifier or a person confirmed it; other labels are the AI's opinion.</p>
+    {% else %}<div class="panel">{% call empty('check', 'No issues', 'Nothing was found by this scan.') %}{% endcall %}</div>{% endif %}
+  </div>
 
-<p class="small muted">ZAP report file: <code>{{ j['report_path'] }}</code>; unified findings also in <code>{{ j['report_path'][:-5] }}.findings.json</code>. Neither is in the study register; importing a scan (<code>triage import-zap</code>) is only for a separately approved dataset, never the frozen study.</p>
-{% endif %}
-
-{% if summary %}
-<h2>Executive summary</h2>
-<div class="panel">
-  <p>{{ summary.executive_summary }}</p>
-  <p class="small muted">Written by code from the stored counts, not by a model.
-  </p>
-  <p><b>Reports:</b>
-    <a href="{{ url_for('scan_report', jid=j['id'], fmt='exec_pdf') }}">Executive summary (PDF)</a> ·
-    <a href="{{ url_for('scan_report', jid=j['id'], fmt='pdf') }}">Technical report (PDF)</a> ·
-    <a href="{{ url_for('scan_report', jid=j['id'], fmt='csv') }}">Findings (CSV)</a></p>
-  <form method="get" action="{{ url_for('scan_compliance', jid=j['id']) }}" class="row">
-    <div><label for="std">Compliance view</label><select id="std" name="std">{% for k, sd in stds.items() %}<option value="{{ k }}" {{ 'selected' if j['profile'] == 'standard:' ~ k }}>{{ sd.label }}</option>{% endfor %}</select></div>
-    <div><button type="submit" class="plain">Show</button></div>
-  </form>
-  <p class="small muted">More formats:
-    Technical report <a href="{{ url_for('scan_report', jid=j['id'], fmt='md') }}">Markdown</a> ·
-    <a href="{{ url_for('scan_report', jid=j['id'], fmt='html') }}">HTML</a> ·
-    <a href="{{ url_for('scan_report', jid=j['id'], fmt='json') }}">JSON</a> ·
-    <a href="{{ url_for('scan_report', jid=j['id'], fmt='sarif') }}" title="SARIF 2.1.0, for GitHub code scanning, DefectDojo and other tools">SARIF</a></p>
-</div>
-
-<h2>AI analysis <span class="small muted">(condition D, prompt v2.0)</span></h2>
-<div class="panel">
-  <p class="small">The local model (<code>{{ model }}</code>) reads one finding's evidence and general background knowledge, and fills fixed fields. Code turns those fields into a class: Likely, Potential, False Positive or Needs Manual Verification. <b>The AI can never mark a finding Confirmed</b>: only a deterministic verifier or a person can.</p>
-  {% if global_busy %}<p class="small"><b>An analysis is running</b> (scan {{ global_busy['job_id'] }}, {{ global_busy['done'] }} of {{ global_busy['total'] }}). Wait for it to finish.</p>
-  {% else %}
-  <form method="post" action="{{ url_for('scan_analyse', jid=j['id']) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
-    <button type="submit">Analyse up to {{ batch_max }} findings (one per rule, highest severity first)</button></form>
-  {% endif %}
-  {% if batches %}<div class="tablewrap"><table><tr><th>Batch</th><th>By</th><th>State</th><th class="num">Done</th><th>Problem</th></tr>
-    {% for b in batches %}<tr><td>{{ b['id'] }}</td><td>{{ b['username'] }}</td><td>{{ b['state'] }}</td><td class="num">{{ b['done'] }} / {{ b['total'] }}</td><td class="small">{{ b['error'] or '' }}</td></tr>{% endfor %}
+  <div class="tab" id="p-ai">
+    <section class="panel"><h3>AI analysis</h3>
+      <p>A local AI model (<code>{{ model }}</code>) reads the evidence of each finding and says whether it looks real. <b>It can never mark a finding Confirmed</b>: only a verifier or a person can.</p>
+      {% if summary %}
+      {% if global_busy %}<p class="notice"><b>An analysis is running</b> (scan {{ global_busy['job_id'] }}, {{ global_busy['done'] }} of {{ global_busy['total'] }}). This can take a while; the page updates by itself.</p>
+      {% else %}<form method="post" action="{{ url_for('scan_analyse', jid=j['id']) }}">{{ csrf() }}<button type="submit">{{ icon('spark') }}Analyse up to {{ batch_max }} findings</button> <span class="small muted">One per rule, highest severity first.{% if chips is defined and chips.model == 'down' %} The AI model is offline now.{% endif %}</span></form>{% endif %}
+      {% else %}<p class="muted">There is no result to analyse.</p>{% endif %}
+      {% if batches %}<div class="tablewrap gap"><table><tr><th>Batch</th><th>By</th><th>State</th><th class="num">Done</th><th>Problem</th></tr>
+    {% for b in batches %}<tr><td>{{ b['id'] }}</td><td>{{ b['username'] }}</td><td>{{ state(b['state']) }}</td><td class="num">{{ b['done'] }} / {{ b['total'] }}</td><td class="small">{{ b['error'] or '' }}</td></tr>{% endfor %}
   </table></div>{% endif %}
-</div>
-{% endif %}
-
+    </section>
 {% if proposals %}
-<h2>AI proposals <span class="small muted">(AI suggestion, not verified)</span></h2>
+<h3>What the AI suggests testing next <span class="tag">AI suggestion, not verified</span></h3>
 <p class="small muted">The local model read only the finding names and paths above and proposed these categories. Nothing runs until an administrator approves it; an approved proposal starts a Specific scan of the same target, with the usual limits and checks.</p>
 <div class="tablewrap"><table>
   <tr><th>Category</th><th>Reason given by the model</th><th>State</th><th></th></tr>
   {% for p in proposals %}<tr><td>{{ cats[p['category']].title if p['category'] in cats else p['category'] }}</td><td>{{ p['reason'] }}</td>
     <td>{{ p['status'] }}{% if p['child_job_id'] %} (<a href="{{ url_for('scan_detail', jid=p['child_job_id']) }}">scan {{ p['child_job_id'] }}</a>){% endif %}</td>
     <td>{% if p['status'] == 'pending' and g.user['role'] == 'admin' %}<form method="post" action="{{ url_for('scan_proposal', jid=j['id'], pid=p['id']) }}" class="inline">
-      <input type="hidden" name="csrf" value="{{ csrf_token() }}"><label class="small"><input type="checkbox" name="confirm" value="yes"> authorised lab target</label>
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}"><label class="small"><input type="checkbox" name="confirm" value="yes"> I am authorised to test this target</label>
       <button type="submit" name="action" value="approve" class="plain">Approve and run</button> <button type="submit" name="action" value="reject" class="plain">Reject</button></form>{% endif %}</td></tr>{% endfor %}
 </table></div>
 {% endif %}
 
-{% if findings %}
-<h2>Findings ({{ findings|length }})</h2>
-<p class="small muted">Severity and confidence are the scanner's. "Class" is the final class: Confirmed only from a verifier or a person; otherwise the AI's advisory class, or "Not analysed". Open a finding to see its three layers.</p>
-<div class="tablewrap"><table>
-  <tr><th>Severity</th><th>Confidence</th><th>Class</th><th>Category</th><th>Finding</th><th>URL / parameter</th><th>Method</th><th>CWE</th><th>Top 10</th></tr>
-  {% for f in findings %}<tr><td>{{ f['severity'] }}</td><td>{{ f['confidence'] }}</td>
-    <td><span class="cls cls-{{ f.decision.final|replace(' ', '-') }} {{ 'cls-confirmed' if f.decision.final == 'Confirmed' else ('cls-ai' if f.decision.decided_by == 'AI interpretation' else '') }}">{{ f.decision.final }}</span><br><span class="small muted">{{ f.decision.decided_by }}</span></td>
-    <td>{{ cats[f['category']].title if f['category'] in cats else f['category'] }}<br><span class="small muted">{{ f['mode'] }}</span></td>
-    <td><a href="{{ url_for('scan_finding', jid=j['id'], fid=f['id']) }}">{{ f['name'] }}</a>{% if f.hints %}<br><span class="small muted">{{ f.hints|length }} hint(s)</span>{% endif %}{% if f.injection %}<br><span class="tag t-bad" title="The evidence contains text aimed at an AI">possible prompt injection</span>{% endif %}</td>
-    <td class="small"><code>{{ f['url'][:120] }}</code>{% if f['param'] %}<br>param <code>{{ f['param'] }}</code>{% endif %}</td>
-    <td class="small mono">{{ f['method'] }}</td><td class="small">{{ f['cwe']|join(', ') }}</td><td class="small">{{ f['owasp_top10']|join(', ') }}</td></tr>{% endfor %}
-</table></div>
-{% endif %}
 
-<h2>Log</h2>
-<div class="tablewrap"><table>
-  {% for e in events %}<tr><td class="small">{{ e['at'][11:19] }}</td><td>{{ e['message'] }}</td></tr>{% endfor %}
-</table></div>
+  </div>
+
+  <div class="tab" id="p-reports">
+    {% if summary %}<div class="grid g3 repcards">
+      <section class="panel"><h3>{{ icon('file') }}For managers</h3><p class="small">One or two pages: the risk, the numbers and what to fix first.</p>{{ rep('exec_pdf', 'Executive summary (PDF)') }}</section>
+      <section class="panel"><h3>{{ icon('file') }}For developers</h3><p class="small">Every issue with its evidence and how to fix it.</p>{{ rep('pdf', 'Technical report (PDF)') }}</section>
+      <section class="panel"><h3>{{ icon('list') }}For spreadsheets</h3><p class="small">One row per finding, for Excel or a ticket system.</p>{{ rep('csv', 'Findings (CSV)') }}</section>
+    </div>
+    <section class="panel"><h3>{{ icon('shield') }}Compliance view</h3><p class="small">See this scan grouped by the items of a security standard. A mapping, not a certification.</p>
+      <form method="get" action="{{ url_for('scan_compliance', jid=j['id']) }}" class="row">
+        <div><label for="std">Standard</label><select id="std" name="std">{% for k, sd in stds.items() %}<option value="{{ k }}" {{ 'selected' if j['profile'] == 'standard:' ~ k }}>{{ sd.label }}</option>{% endfor %}</select></div>
+        <div><button type="submit" class="plain">Open</button></div></form></section>
+    <p class="small muted">More formats: <a href="{{ url_for('scan_report', jid=j['id'], fmt='html') }}">HTML</a> · <a href="{{ url_for('scan_report', jid=j['id'], fmt='md') }}">Markdown</a> · <a href="{{ url_for('scan_report', jid=j['id'], fmt='json') }}">JSON</a> · <a href="{{ url_for('scan_report', jid=j['id'], fmt='sarif') }}" title="SARIF 2.1.0, for GitHub code scanning, DefectDojo and other tools">SARIF</a></p>
+    {% else %}<div class="panel">{% call empty('file', 'No report', 'Reports are made from a finished scan.') %}{% endcall %}</div>{% endif %}
+  </div>
+
+  <div class="tab" id="p-tech">
+    {% if tech %}<h2 class="sr">Technologies detected</h2><div class="grid g3 tech">{% for t in tech %}<section class="panel"><b>{{ t.name }}</b>{% if t.version %} <span class="tag">{{ t.version }}</span>{% endif %}<p class="small muted">{{ t.category }}</p><p class="small brk"><code>{{ t.evidence }}</code></p></section>{% endfor %}</div>
+    <p class="small muted">Read from responses the scan already received; no extra requests. Fingerprints can be hidden or faked, and versions are not checked against a vulnerability feed.</p>
+    {% else %}<div class="panel">{% call empty('layers', 'No technologies recognised', 'The site did not name its software, or the scan ended early.') %}{% endcall %}</div>{% endif %}
+  </div>
+
+  <div class="tab" id="p-details">
+    <section class="panel"><h3>Scan settings</h3><dl class="kv">
+      <dt>Scan type</dt><dd>{{ label }}</dd>
+      <dt>Target</dt><dd>{{ j['origin'] }}{% if pinned %} <span class="muted">(pinned to {{ pinned|join(', ') }})</span>{% endif %}</dd>
+      <dt>Created</dt><dd>{{ j['created_at'][:19]|replace('T', ' ') }} UTC</dd>
+      <dt>Started</dt><dd>{{ (j['started_at'] or '')[:19]|replace('T', ' ') or 'not started' }}</dd>
+      <dt>Finished</dt><dd>{{ (j['finished_at'] or '')[:19]|replace('T', ' ') or '-' }}</dd>
+      <dt>In scope through</dt><dd>{{ opts.get('in_scope_by') or 'lab allowlist' }}{% if opts.get('public') %} (authorised public address){% endif %}</dd>
+      <dt>Login</dt><dd>{% set lg = opts.get('login') %}{% if lg %}{% if lg.method in ('form', 'json') %}{{ lg.method }} login at <code>{{ lg.login_url }}</code> as <code>{{ lg.username }}</code> (fields {{ lg.username_field }} / {{ lg.password_field }}{% if lg.logged_in %}; logged-in text "{{ lg.logged_in }}"{% endif %}){% elif lg.method == 'basic' %}HTTP Basic as <code>{{ lg.username }}</code>{% else %}session header <code>{{ lg.header_name }}</code> (value hidden){% endif %}; the secret is deleted when the scan ends{% else %}none (unauthenticated){% endif %}</dd>
+      {% if opts.get('excludes') %}<dt>Skipped paths</dt><dd>{{ opts['excludes']|join(', ') }}</dd>{% endif %}
+      {% if j['schedule_id'] %}<dt>Started by</dt><dd>repeat scan #{{ j['schedule_id'] }}</dd>{% endif %}
+      {% if j['report_path'] %}<dt>Files</dt><dd><code>{{ j['report_path'] }}</code> and <code>{{ j['report_path'][:-5] }}.findings.json</code>; never part of the frozen study</dd>{% endif %}
+    </dl></section>
+    <section class="panel"><h3>Log</h3><ol class="log">{% for e in events|reverse %}<li><time>{{ e['at'][11:19] }}</time>{{ e['message'] }}</li>{% else %}<li class="muted">Empty</li>{% endfor %}</ol></section>
+  </div>
+</div>
+{% endif %}
 {% endblock %}

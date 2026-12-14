@@ -100,6 +100,30 @@ def parse_origin(url: str) -> str:
     return f"{parts.scheme}://{host}:{port}/"
 
 
+_DEFAULT_PORT = re.compile(r"^(?:(http://[^/]+):80|(https://[^/]+):443)/?$")
+
+
+def plain_origin(origin: str) -> str:
+    """The origin as browsers and ZAP write it: "http://a.example/", not "http://a.example:80/"."""
+    m = _DEFAULT_PORT.match(origin)
+    return (m[1] or m[2]) + "/" if m else origin
+
+
+def origin_regex(origin: str) -> str:
+    """Regex for the start of every URL on the origin. A default port may be written or left out: a rule that
+    knew only one spelling would miss links (context) or scan excluded paths (excludes)."""
+    base = re.escape(plain_origin(origin).rstrip("/"))
+    if plain_origin(origin) == origin:
+        return base
+    return base + ("(?::443)?" if origin.startswith("https:") else "(?::80)?")
+
+
+def zap_base(origin: str) -> str:
+    """The prefix ZAP's views filter by. With a default port it has no closing slash, so it covers both
+    spellings; callers still check every URL with in_scope."""
+    return plain_origin(origin).rstrip("/") if plain_origin(origin) != origin else origin
+
+
 def is_lab(origin: str) -> bool:
     host, port = _host_port(origin)
     return f"{host}:{port}" in lab_allowlist()

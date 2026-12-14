@@ -9,7 +9,7 @@
   <tr>
     <td class="small nowrap">{{ e.at[:19]|replace('T', ' ') }}</td>
     <td>{{ e.username or '—' }}</td>
-    <td><span class="tag {{ 't-bad' if e.event in ('login_failed', 'forbidden') else 't-' }}">{{ e.event|replace('_', ' ') }}</span></td>
+    <td><span class="tag {{ 't-bad' if e.event in ('login_failed', 'forbidden') else ('t-uncertain' if 'refused' in e.event else '') }}">{{ e.event|replace('_', ' ') }}</span></td>
     <td class="small">{{ e.detail }}</td>
     <td class="small mono">{{ e.remote }}</td>
   </tr>

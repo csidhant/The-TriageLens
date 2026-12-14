@@ -183,9 +183,24 @@ def create_app(register_db: str | Path = "data/register.db", users_db: str | Pat
 
     app.jinja_env.globals["csrf_token"] = csrf_token
 
+    _asset_hash: dict[str, tuple[float, str]] = {}
+
+    def asset(name: str) -> str:
+        """Address of a static file with a short content hash, so an upgrade is picked up at once."""
+        path = Path(app.static_folder) / name
+        mtime = path.stat().st_mtime
+        if _asset_hash.get(name, (None,))[0] != mtime:
+            _asset_hash[name] = (mtime, hashlib.sha256(path.read_bytes()).hexdigest()[:10])
+        return url_for("static", filename=name, v=_asset_hash[name][1])
+
+    app.jinja_env.globals["asset"] = asset
+
     def _pct(v):
         return "n/a" if v is None else f"{v * 100:.1f}%"
     app.jinja_env.filters["pct"] = _pct
+
+    from triage.scanguard import plain_origin as _plain
+    app.jinja_env.filters["site"] = lambda o: _plain(o or "")      # display only
 
     def _dur(seconds):
         if seconds is None:
@@ -195,6 +210,9 @@ def create_app(register_db: str | Path = "data/register.db", users_db: str | Pat
     app.jinja_env.filters["dur"] = _dur
     from triage import scans as _scans
     app.jinja_env.globals["scan_duration"] = _scans.duration_s
+    from triage import scancats as _scancats, scanhistory as _scanhistory
+    app.jinja_env.globals["scan_name"] = _scancats.short_label
+    app.jinja_env.globals["scan_severity"] = _scanhistory.severity_of
     from triage.categories import categorise as _categorise
     app.jinja_env.globals["cats_of"] = _categorise
 
@@ -223,12 +241,15 @@ def create_app(register_db: str | Path = "data/register.db", users_db: str | Pat
     @app.after_request
     def _headers(resp):
         resp.headers["Content-Security-Policy"] = (
-            "default-src 'none'; style-src 'self'; img-src 'self' data:; form-action 'self'; "
+            "default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self' data:; form-action 'self'; "
             "frame-ancestors 'none'; base-uri 'none'")
         resp.headers["X-Content-Type-Options"] = "nosniff"
         resp.headers["X-Frame-Options"] = "DENY"
         resp.headers["Referrer-Policy"] = "no-referrer"
-        resp.headers["Cache-Control"] = "no-store"
+        # Pages hold findings and are never stored. The style sheet, font and logo are public files with the
+        # content hash in their address, so the browser may keep them (no flash of unstyled text on each page).
+        static_ok = request.endpoint == "static" and resp.status_code in (200, 304) and request.query_string
+        resp.headers["Cache-Control"] = "public, max-age=604800, immutable" if static_ok else "no-store"
         resp.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
         resp.headers["Cross-Origin-Opener-Policy"] = "same-origin"      # SR-07
         resp.headers["Cross-Origin-Resource-Policy"] = "same-origin"
@@ -452,7 +473,10 @@ def create_app(register_db: str | Path = "data/register.db", users_db: str | Pat
             pass
         from triage import analysis
         repro["rag_prompt"] = analysis.PROMPT_VERSION
-        return render_template("home.html", s=summ, repro=repro, scope="all users" if owner() is None else "yours")
+        from triage import scanhistory
+        latest = sorted(scanhistory.latest_by_target(scan_conn(), owner()).values(),
+                        key=lambda t: [-n for n in t["severity"].values()])
+        return render_template("home.html", latest=latest, s=summ, repro=repro, scope="all users" if owner() is None else "yours")
 
     @app.route("/")
     @login_required
@@ -938,25 +962,35 @@ def create_app(register_db: str | Path = "data/register.db", users_db: str | Pat
     @app.route("/scans")
     @login_required
     def scans_page():
-        from triage import safety, scancats, scanhistory, scans
+        from triage import scancats, scanhistory, scans
         raw = forms.query(forms.HistoryQuery).raw()
         f = scanhistory.parse(raw, g.user["role"] == "admin")
         jobs, total, page = scanhistory.search(scan_conn(), owner(), f, scanhistory.page_of(raw))
         pages = max(1, -(-total // scanhistory.PER_PAGE))
-        from triage import scanauth, standards
-        scope = scans.load_scope(scan_conn())
-        profiles = scancats.startable_profiles()
         return render_template("scans.html", jobs=jobs, f=f, total=total, page=page, pages=pages,
                                states=scanhistory.STATES, severities=scanhistory.SEVERITIES, engines=scanhistory.ENGINES,
-                               profiles={k: v for k, v in profiles.items() if not k.startswith("standard:")},
-                               standard_profiles={k: v for k, v in profiles.items() if k.startswith("standard:")},
-                               stds=standards.load(),
-                               cats=scancats.load(), viewer_profiles=scans.USER_PROFILES, label=scancats.profile_label,
+                               label=scancats.profile_label, schedules=scans.schedules(scan_conn(), owner()))
+
+    @app.route("/scans/new")
+    @login_required
+    def scan_new():
+        """The new-scan form. It only offers choices; scans_start and the scan guard decide what may run."""
+        from triage import safety, scanauth, scancats, scans, standards
+        admin = g.user["role"] == "admin"
+        q = forms.query(forms.ScanNewQuery)
+        profile = q.profile
+        picked = set(profile.partition(":")[2].split(",")) if profile.startswith(("specific:", "custom:")) else set()
+        if picked:
+            profile = "custom"
+        stds = standards.load()
+        if not admin or not (profile in ("quick", "full", "ai", "custom") or profile.partition(":")[2] in stds):
+            profile = "quick"
+        return render_template("scan_new.html", chosen=profile, picked=picked, sel_target=q.target_id, typed=q.target,
+                               stds=stds, cats=scancats.load(), viewer_profiles=scans.USER_PROFILES, max_custom=scancats.MAX_CUSTOM,
                                approved=scans.targets(scan_conn(), owner=owner(), status="approved"),
                                allow=sorted(safety.lab_allowlist()),
-                               scope=sorted(scope.authorised) if g.user["role"] == "admin" else [],
-                               login_methods=scanauth.METHODS, schedules=scans.schedules(scan_conn(), owner()),
-                               json=__import__("json"))
+                               scope=sorted(scans.load_scope(scan_conn()).authorised) if admin else [],
+                               login_methods=scanauth.METHODS)
 
     @app.route("/scans/start", methods=["POST"])
     @login_required
@@ -971,6 +1005,10 @@ def create_app(register_db: str | Path = "data/register.db", users_db: str | Pat
         if profile == "custom":
             profile = scancats.custom_key(sf.chosen_categories())
         tid = sf.target_id
+
+        def again():
+            """Back to the form with the same target and scan type (never the login values)."""
+            return redirect(url_for("scan_new", target_id=tid or None, target=sf.target if sf.target and "@" not in sf.target else None, profile=profile or None))
 
         def forbid(why):
             auth.audit(users_conn(), "scan_refused", user, f"{why} (role {g.user['role']})"[:300], remote())
@@ -988,7 +1026,7 @@ def create_app(register_db: str | Path = "data/register.db", users_db: str | Pat
                     forbid(f"target #{tid} is {t['status']}, not approved")
                 auth.audit(users_conn(), "scan_refused", user, f"target #{tid} is {t['status']}", remote())
                 flash(f"Scan not started: target #{tid} is {t['status']}, not approved")
-                return redirect(url_for("scans_page"))
+                return again()
             url = t["origin"]
         elif is_admin:
             url = sf.target
@@ -1026,7 +1064,7 @@ def create_app(register_db: str | Path = "data/register.db", users_db: str | Pat
         except scans.ScanRefused as exc:
             auth.audit(users_conn(), "scan_refused", user, f"{url[:120]} :: {exc}"[:300], remote())
             flash(f"Scan not started: {exc}")
-            return redirect(url_for("scans_page"))
+            return again()
         auth.audit(users_conn(), "scan_start", user, f"job {jid} {profile} {url[:120]}" + (f" target #{t['id']}" if t else "")
                    + (f" login {cred.method}" if cred else ""), remote())
         scan_manager().start(jid, limits)
@@ -1074,11 +1112,14 @@ def create_app(register_db: str | Path = "data/register.db", users_db: str | Pat
         from triage import scanhistory, standards
         prev = scanhistory.previous(scan_conn(), j, owner())
         js = __import__("json")
-        return render_template("scan.html", j=j, events=scans.events(scan_conn(), jid), active=j["state"] in scans.ACTIVE_STATES or busy,
+        from triage import issues as issuemod
+        st = j["state"] in scans.ACTIVE_STATES
+        return render_template("scan.html", few_pages=scans.FEW_PAGES, tab=forms.query(forms.ScanView).tab, issues=issuemod.group(lay),
+                               sev=issuemod.severity_counts(lay) if lay else scanhistory.severity_of(j),
+                               n_analysed=sum(1 for f in lay if f["ai"]), j=j, events=scans.events(scan_conn(), jid), active=j["state"] in scans.ACTIVE_STATES or busy,
                                tech=js.loads(j["tech_json"] or "[]"), opts=js.loads(j["options_json"] or "{}"),
                                trend=scanhistory.trend(scan_conn(), j["origin"], owner()), stds=standards.load(),
-                               scan_active=j["state"] in scans.ACTIVE_STATES,
-                               risk=__import__("json").loads(j["risk_json"]), label=scancats.profile_label(j["profile"]),
+                               scan_active=st, label=scancats.profile_label(j["profile"]),
                                findings=lay, batches=bs, summary=summary, model=app.config["LLM_MODEL"],
                                batch_max=findingtriage.BATCH_MAX, global_busy=findingtriage.active_batch(scan_conn()),
                                proposals=scanadvisor.for_job(scan_conn(), jid), cats=scancats.load(), prev=prev,
@@ -1115,7 +1156,8 @@ def create_app(register_db: str | Path = "data/register.db", users_db: str | Pat
         j, _r = scan_and_finding(jid, fid)
         rows = scanfindings.for_job(scan_conn(), jid)
         f = next(x for x in findingtriage.layered(scan_conn(), rows) if x["id"] == fid)
-        return render_template("scan_finding.html", j=j, f=f, model=app.config["LLM_MODEL"],
+        from triage import normalise, scancats
+        return render_template("scan_finding.html", j=j, f=f, cats=scancats.load(), sevname=normalise.severity(f["severity"]) or "Info", model=app.config["LLM_MODEL"],
                                busy=findingtriage.active_batch(scan_conn()))
 
     @app.route("/scans/<int:jid>/analyse", methods=["POST"])
@@ -1142,7 +1184,7 @@ def create_app(register_db: str | Path = "data/register.db", users_db: str | Pat
             flash(f"AI analysis started for {min(len(ids), findingtriage.BATCH_MAX)} finding(s). Its classes are advisory.")
         if one:
             return redirect(url_for("scan_finding", jid=jid, fid=int(one)))
-        return redirect(url_for("scan_detail", jid=jid))
+        return redirect(url_for("scan_detail", jid=jid, tab="ai"))
 
     @app.route("/scans/<int:jid>/findings/<int:fid>/verify", methods=["POST"])
     @login_required
@@ -1217,7 +1259,7 @@ def create_app(register_db: str | Path = "data/register.db", users_db: str | Pat
         rep = scanreport.build(j, rows, findingtriage.layered(scan_conn(), rows), scans.events(scan_conn(), jid))
         comp = reportpdf.compliance(rep, stds[key])
         if q.fmt == "html":
-            return render_template("compliance.html", j=j, comp=comp, stds=stds, key=key, label=scancats.profile_label(j["profile"]),
+            return render_template("compliance.html", j=j, comp=comp, stds=stds, key=key, cats=scancats.load(), label=scancats.profile_label(j["profile"]),
                                    states=standards.STATES)
         auth.audit(users_conn(), "download", g.user["username"], f"scan {jid} compliance {key} {q.fmt}", remote())
         if q.fmt == "pdf":
@@ -1279,13 +1321,17 @@ def create_app(register_db: str | Path = "data/register.db", users_db: str | Pat
     @app.route("/targets")
     @login_required
     def targets_page():
-        from triage import safety, scans
+        from triage import practice, safety, scanhistory, scans
         conn = scan_conn()
-        return render_template("targets.html", mine=scans.targets(conn, owner=g.user["username"]),
+        from triage.scanguard import in_scope_list, parse_origin
+        in_scope = scans.load_scope(conn)
+        return render_template("targets.html", latest=scanhistory.latest_by_target(conn, owner()), practice=practice,
+                               practice_sites=[(s, in_scope_list(parse_origin(s.url), in_scope)) for s in practice.SITES],
+                               mine=scans.targets(conn, owner=g.user["username"]),
                                queue=scans.targets(conn, status="pending") if g.user["role"] == "admin" else [],
                                every=scans.targets(conn) if g.user["role"] == "admin" else [],
                                allow=sorted(safety.lab_allowlist()), scope_rows=scans.scope_rows(conn),
-                               scope=scans.load_scope(conn))
+                               scope=in_scope)
 
     @app.route("/targets/new", methods=["POST"])
     @login_required
@@ -1331,7 +1377,11 @@ def create_app(register_db: str | Path = "data/register.db", users_db: str | Pat
         row = scan_conn().execute("SELECT * FROM authorised_scope WHERE id = ?", (sid,)).fetchone()
         auth.audit(users_conn(), "scope_added", user, f"#{sid} {row['origin']} public={row['allow_public']} :: "
                                                       f"{row['authorisation']}"[:300], remote())
-        flash(f"{row['origin']} added to the authorised scope. Targets on it can now be approved and scanned.")
+        # The administrator has just recorded the authorisation, so the address is also their approved target.
+        tid = scans.request_target(scan_conn(), user, row["origin"], sf.description or row["authorisation"])
+        scans.decide_target(scan_conn(), tid, user, True)
+        auth.audit(users_conn(), "target_approved", user, f"#{tid} {row['origin']} (added with scope #{sid})", remote())
+        flash(f"{row['origin']} added to the authorised scope and to your targets. It is ready to scan.")
         return redirect(url_for("targets_page"))
 
     @app.route("/targets/scope/<int:sid>/revoke", methods=["POST"])

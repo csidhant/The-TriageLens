@@ -14,7 +14,7 @@
       <td class="small">{{ lo }} to {{ hi }}</td>
       <td class="small">{% if key in rows %}{{ rows[key]['updated_by'] }}, {{ rows[key]['updated_at'][:16]|replace('T', ' ') }}{% else %}default{% endif %}</td></tr>{% endfor %}
   </table></div>
-  <p class="small muted">Fixed in code, not editable: one scan at a time in total; ZAP and the built-in checks reach only allowlisted lab targets; built-in checks send at most 60 GET requests per scan.</p>
+  <p class="small muted">Fixed in code, not editable: one scan at a time in total; ZAP and the built-in checks reach only targets in scope (the lab and authorised addresses); built-in checks send at most 60 GET requests per scan.</p>
   <button type="submit">Save</button>
 </form>
 </div>

@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon, empty, csrf with context %}
+{% block title %}New scan{% endblock %}
+{% block crumbs %}<a href="{{ url_for('scans_page') }}">Scans</a><b>New scan</b>{% endblock %}
+{% set admin = g.user['role'] == 'admin' %}
+{% macro choice(value, title, text, ic, badge='', badge_cls='') %}
+<label class="choice"><input type="radio" name="profile" value="{{ value }}"{{ ' checked' if chosen == value }}><span class="choice-in">{{ icon(ic) }}<b>{{ title }}</b>{% if badge %}<em class="{{ badge_cls }}">{{ badge }}</em>{% endif %}<small>{{ text }}</small></span></label>
+{% endmacro %}
+{% block main %}
+<div class="pagehead"><div><h1>New scan</h1><p>Pick a target, choose how deep to look, and start. The defaults are safe: a Quick scan sends no attacks.</p></div></div>
+{% if not admin and not approved %}
+<div class="panel">{% call empty('target', 'You have no approved targets yet', 'A scan needs an approved target. Lab addresses are approved at once; others wait for an administrator.') %}<a class="btn" href="{{ url_for('targets_page') }}">Request a target</a>{% endcall %}</div>
+{% else %}
+<form method="post" action="{{ url_for('scans_start') }}" class="wizard" autocomplete="off">
+  {{ csrf() }}
+  <section class="step"><div class="step-n">1</div><div class="step-b">
+    <h2>What do you want to scan?</h2>
+    <div class="fields">
+      {% if approved or not admin %}<div><label for="ti">{{ 'Saved target' if admin else 'Your approved targets' }}</label><select id="ti" name="target_id">
+        {% if admin %}<option value=""{{ ' selected' if typed or not approved }}>Enter an address instead</option>{% endif %}
+        {% for t in approved %}<option value="{{ t['id'] }}"{% if sel_target == t['id'] or (sel_target is none and not typed and loop.first) %} selected{% endif %}>{{ t['origin']|site }}{% if t['description'] %} ({{ t['description']|truncate(40, True) }}){% endif %}{% if admin and t['owner'] != g.user['username'] %} [{{ t['owner'] }}]{% endif %}</option>{% endfor %}
+      </select></div>{% endif %}
+      {% if admin %}<div class="{{ 'cond-typed' if approved }}"><label for="t">Website address (URL or IP)</label><input id="t" type="text" name="target" value="{{ typed }}" maxlength="300" placeholder="http://192.168.56.10:8080/" spellcheck="false" autocapitalize="none" list="inscope">
+        <datalist id="inscope">{% for a in allow %}<option value="http://{{ a }}/"></option>{% endfor %}{% for a in scope %}<option value="{{ 'https' if a.endswith(':443') else 'http' }}://{{ a }}/"></option>{% endfor %}</datalist></div>{% endif %}
+    </div>
+    <details class="more small"><summary><b>Only targets in scope</b> can be scanned</summary>
+      <p>In scope now: {% for a in allow %}<code>{{ a }}</code> {% endfor %}{% for a in scope %}<code>{{ a }}</code> {% endfor %}</p>
+      <p>{% if admin %}To scan another site, <a href="{{ url_for('targets_page') }}">add it on the Targets page</a> and record who authorised it.{% else %}An administrator can add other addresses on the Targets page.{% endif %} One scan runs at a time, and every scan is written to the audit log.</p></details>
+  </div></section>
+
+  <section class="step"><div class="step-n">2</div><div class="step-b">
+    <h2>How deep should it look?</h2>
+    <div class="choices">
+      {{ choice('quick', 'Quick scan', 'Visits the pages and checks headers, cookies and leaks. Sends no attacks.', 'bolt', 'Safe · minutes', 'b-ok') }}
+      {% if admin %}
+      {{ choice('full', 'Full scan', 'Everything in Quick, then tests every input for SQL injection, XSS and more.', 'scan', 'Sends attacks · 15+ min', 'b-warn') }}
+      {{ choice('custom', 'Choose checks', 'Pick only the vulnerability types you care about.', 'list', 'Depends on checks', '') }}
+      {{ choice('ai', 'AI-assisted', 'A Quick scan, then the local AI suggests what to test next. You approve each step.', 'spark', 'Needs the AI model', '') }}
+      {% endif %}
+    </div>
+    {% if admin %}
+    <fieldset class="cond cond-custom"><legend>Checks to run (up to {{ max_custom }})</legend>
+      <div class="checks">{% for k, c in cats.items() if c.runnable %}<label><input type="checkbox" name="categories" value="{{ k }}"{{ ' checked' if k in picked }}><span>{{ c.title }}{% if c.zap_active %} <em title="Sends attack requests">active</em>{% endif %}</span></label>{% endfor %}</div>
+      <p class="small muted">"active" checks send attack requests. These need a person and cannot be automated: {% for k, c in cats.items() if not c.runnable %}{{ c.title }}{% if not loop.last %}, {% endif %}{% endfor %}.</p>
+    </fieldset>
+    <h3>Or check against a security standard</h3>
+    <div class="choices std">{% for k, sd in stds.items() %}<label class="choice"><input type="radio" name="profile" value="standard:{{ k }}"{{ ' checked' if chosen == 'standard:' ~ k }}><span class="choice-in"><b>{{ sd.title }}</b><small>{{ sd.version }} · {{ sd.items|length }} items</small></span></label>{% endfor %}</div>
+    <p class="small muted">Runs every automated check the standard maps to and gives you a compliance report. It is a mapping, not a certification: items without an automated check are marked "manual testing".</p>
+    {% else %}<p class="small muted">Deeper scans send attack requests, so only administrators can start them.</p>{% endif %}
+  </div></section>
+
+  <section class="step"><div class="step-n">3</div><div class="step-b">
+    <h2>Options <span class="opt">optional</span></h2>
+    <details class="fold"><summary>{{ icon('lock') }}<span><b>The site needs a login</b><small>Scan the pages behind the sign-in form</small></span></summary>
+      <div class="fold-b">
+      <div class="seg" role="radiogroup" aria-label="Login method">{% for k, v in login_methods.items() %}<label><input type="radio" name="login_method" value="{{ k }}"{{ ' checked' if k == 'none' }}><span>{{ {'none': 'No login', 'form': 'Login form', 'json': 'JSON API', 'basic': 'HTTP Basic', 'header': 'Cookie or token'}.get(k, v) }}</span></label>{% endfor %}</div>
+      <div class="cond cond-form fields">
+        <div><label for="lu">Login page address</label><input id="lu" type="text" name="login_url" maxlength="300" placeholder="/login.php" spellcheck="false" autocapitalize="none"></div>
+        <div><label for="li">Text shown only when signed in</label><input id="li" type="text" name="logged_in" maxlength="200" placeholder="Logout"></div>
+      </div>
+      <div class="cond cond-userpass fields">
+        <div><label for="lun">Username</label><input id="lun" type="text" name="login_username" maxlength="200" autocomplete="off" spellcheck="false" autocapitalize="none"></div>
+        <div><label for="lpw">Password</label><input id="lpw" type="password" name="login_password" maxlength="500" autocomplete="new-password"></div>
+      </div>
+      <details class="cond cond-form more small"><summary>Form field names and advanced settings</summary><div class="fields">
+        <div><label for="uf">Username field name</label><input id="uf" type="text" name="username_field" maxlength="60" placeholder="username" spellcheck="false" autocapitalize="none"></div>
+        <div><label for="pf">Password field name</label><input id="pf" type="text" name="password_field" maxlength="60" placeholder="password" spellcheck="false" autocapitalize="none"></div>
+        <div><label for="lo">Text shown only when signed out</label><input id="lo" type="text" name="logged_out" maxlength="200" placeholder="Login"></div>
+        <div><label for="cf">Anti-CSRF field</label><input id="cf" type="text" name="csrf_field" maxlength="60" placeholder="user_token" spellcheck="false" autocapitalize="none"></div>
+        <div><label for="xf">Extra form fields</label><input id="xf" type="text" name="extra_fields" maxlength="1200" placeholder="Login=Login" spellcheck="false" autocapitalize="none"></div>
+      </div></details>
+      <div class="cond cond-header fields">
+        <div><label for="hn">Header name</label><input id="hn" type="text" name="header_name" maxlength="60" placeholder="Authorization or Cookie" spellcheck="false" autocapitalize="none"></div>
+        <div><label for="hv">Header value</label><input id="hv" type="password" name="header_value" maxlength="4000" placeholder="Bearer eyJ... or session=..." autocomplete="new-password"></div>
+      </div>
+      <p class="small muted">Use a test account. The password or token is encrypted, used only while the scan runs, then deleted (a repeat scan keeps it, encrypted, until you delete the schedule). It never appears in a log or report.</p>
+      </div></details>
+    <details class="fold"><summary>{{ icon('repeat') }}<span><b>Repeat this scan</b><small>Run it daily, weekly or monthly</small></span></summary>
+      <div class="fold-b"><div class="fields">
+        <div><label for="rp">How often</label><select id="rp" name="repeat"><option value="none">Run once, now</option><option value="daily">Every day</option><option value="weekly">Every week</option><option value="monthly">Every 30 days</option></select></div>
+        <div><label for="fr">First run (UTC, empty = now)</label><input id="fr" type="datetime-local" name="first_run"></div>
+      </div><p class="small muted">Needs a saved target. Each run goes through the same checks as a manual scan.</p></div></details>
+    <details class="fold"><summary>{{ icon('alert') }}<span><b>Skip some pages</b><small>Keep the scanner away from, say, /logout or /checkout</small></span></summary>
+      <div class="fold-b"><label for="ex">Paths to skip, separated by commas</label><input id="ex" type="text" name="excludes" maxlength="2200" placeholder="/admin, /checkout" spellcheck="false" autocapitalize="none"></div></details>
+  </div></section>
+
+  <div class="startbar">
+    <label class="agree"><input type="checkbox" name="confirm" value="yes" required> <span>I own this target or have permission to scan it</span></label>
+    <a class="btn ghost" href="{{ url_for('scans_page') }}">Cancel</a>
+    <button type="submit">{{ icon('scan') }}Start scan</button>
+  </div>
+</form>
+{% endif %}
+{% endblock %}

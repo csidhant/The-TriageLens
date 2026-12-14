@@ -67,9 +67,9 @@ class ZapClient:
 
     def new_context(self, name: str, origin: str, excludes: tuple[str, ...] = ()) -> str:
         """A context covering only `origin`, minus the `excludes` regexes. Returns the context id."""
-        import re
+        from triage.scanguard import origin_regex
         cid = str(self._json("/JSON/context/action/newContext/", contextName=name).get("contextId", ""))
-        self._json("/JSON/context/action/includeInContext/", contextName=name, regex="^" + re.escape(origin.rstrip("/")) + "/.*$")
+        self._json("/JSON/context/action/includeInContext/", contextName=name, regex="^" + origin_regex(origin) + "/.*$")
         for rx in excludes:
             self._json("/JSON/context/action/excludeFromContext/", contextName=name, regex=rx)
         return cid
@@ -105,8 +105,9 @@ class ZapClient:
         self._json("/JSON/spider/action/setOptionThreadCount/", Integer=threads)
         self._json("/JSON/ascan/action/setOptionDelayInMs/", Integer=delay_ms)
 
-    def start_spider(self, url: str, context: str) -> str:
-        return str(self._json("/JSON/spider/action/scan/", url=url, contextName=context, subtreeOnly=True, recurse=True)["scan"])
+    def start_spider(self, url: str, context: str, subtree: bool = True) -> str:
+        """`subtree` False: crawl the whole context from `url` (the context still keeps ZAP on the target)."""
+        return str(self._json("/JSON/spider/action/scan/", url=url, contextName=context, subtreeOnly=subtree, recurse=True)["scan"])
 
     def spider_status(self, sid: str) -> int:
         return int(self._poll("/JSON/spider/view/status/", scanId=sid)["status"])
@@ -229,9 +230,9 @@ class ZapClient:
     def exclude_from_context(self, name: str, regex: str) -> None:
         self._json("/JSON/context/action/excludeFromContext/", contextName=name, regex=regex)
 
-    def start_spider_as_user(self, url: str, context_id: str, user_id: str) -> str:
+    def start_spider_as_user(self, url: str, context_id: str, user_id: str, subtree: bool = True) -> str:
         return str(self._json("/JSON/spider/action/scanAsUser/", contextId=context_id, userId=user_id, url=url,
-                              recurse=True, subtreeOnly=True)["scanAsUser"])
+                              recurse=True, subtreeOnly=subtree)["scanAsUser"])
 
     def start_active_as_user(self, url: str, context_id: str, user_id: str, policy: str | None = None) -> str:
         return str(self._json("/JSON/ascan/action/scanAsUser/", url=url, contextId=context_id, userId=user_id,

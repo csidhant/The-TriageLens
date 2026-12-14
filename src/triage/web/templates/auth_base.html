@@ -2,7 +2,7 @@
 {% block body %}
 <div class="authwrap">
   <section class="intro">
-    <div class="authbrand"><img src="{{ url_for('static', filename='logo.svg') }}" alt="" width="34" height="34"><div class="authbrand-text">TRIAGELENS <span>SECURITY TRIAGE WORKSPACE</span></div></div>
+    <div class="authbrand"><img src="{{ asset('logo.svg') }}" alt="" width="34" height="34"><div class="authbrand-text">TRIAGELENS <span>WEB SECURITY SCANNER</span></div></div>
     <h1>Make security findings easier to verify.</h1>
     <p class="sub">Evidence-led vulnerability triage for your authorized lab.</p>
     <ul class="auth-highlights">
@@ -14,7 +14,7 @@
   </section>
   <section class="authcard">
     <div class="box">
-      <div class="auth-mobile-brand">TRIAGELENS <span>SECURITY TRIAGE WORKSPACE</span></div>
+      <div class="auth-mobile-brand">TRIAGELENS <span>WEB SECURITY SCANNER</span></div>
       {% for m in get_flashed_messages() %}<div class="flash">{{ m }}</div>{% endfor %}
       {% block card %}{% endblock %}
     </div>

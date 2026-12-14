@@ -45,7 +45,7 @@ Python 3.11+ · Flask · SQLite · OWASP ZAP 2.17 · local LLM (llama.cpp) · Do
 
 TriageLens is a **security triage workspace** that runs on your own machine. It:
 
-1. **scans** deliberately vulnerable practice web apps in a local lab with OWASP ZAP and its own checks, or **imports** reports from ZAP and Burp Suite;
+1. **scans** deliberately vulnerable practice web apps in a local lab, and sites an administrator has authorised, with OWASP ZAP and its own checks, or **imports** reports from ZAP and Burp Suite;
 2. collects every finding with its **evidence** (the HTTP request, the response, the exact text that triggered the alert);
 3. asks a **local AI model** to judge each finding, giving it the evidence plus trusted references from OWASP and MITRE CWE, and requiring it to **quote the evidence word for word**;
 4. **checks** every quote and citation automatically, then puts the finding in one of five classes using fixed rules in code;
@@ -69,7 +69,7 @@ It is tempting to paste findings into an AI chatbot. That causes three problems:
 
 ```mermaid
 flowchart TD
-    SRC["Inputs:<br>Lab web apps,<br>ZAP / Burp reports,<br>OWASP / CWE sources"]
+    SRC["Inputs:<br>Lab apps, authorised sites,<br>ZAP / Burp reports,<br>OWASP / CWE sources"]
 
     subgraph ING["Ingestion & Guards"]
         GATE{"Scan guard<br>+ input layer"}
@@ -82,7 +82,7 @@ flowchart TD
     end
     SRC --> GATE
 
-    subgraph ENG["Scan Engines (lab only)"]
+    subgraph ENG["Scan Engines (lab + authorised scope)"]
         ZAP["OWASP ZAP 2.17<br>spider, AJAX spider,<br>passive + active rules"]
         BIN["Built-in Checks<br>headers, cookies, TLS"]
         ADV["AI Advisor<br>proposes follow-up scans"]
@@ -122,8 +122,8 @@ flowchart TD
     UNI --> VER
 
     subgraph OUT["Outputs"]
-        DASH["Dashboard<br>Home, Scans, Findings"]
-        REP["Reports<br>HTML, CSV, MD, JSON"]
+        DASH["Dashboard<br>Scans, Issues, Findings"]
+        REP["Reports<br>PDF, HTML, CSV, MD,<br>JSON, SARIF"]
         CMP["Scanner Comparison"]
         EVA["Detection Accuracy<br>OWASP Benchmark"]
     end
@@ -181,7 +181,7 @@ flowchart LR
 
 ## 4. What it can and cannot scan
 
-**It scans the practice apps in your own lab, plus addresses an administrator authorises.** It cannot be pointed at an arbitrary website.
+**It scans the practice apps in your own lab, plus addresses an administrator authorises.** It cannot be pointed at an arbitrary website. For practice on a real server, an admin can add one of [Invicti's public test sites](http://testinvicti.com/) from a list on the Targets page.
 
 | Lab app | Address | What it is |
 |---|---|---|
@@ -193,20 +193,19 @@ Every scan target must pass the **scan guard**:
 - it must be on the lab allowlist (`TRIAGE_LAB_ALLOWLIST` in `kali.env`) **or** in the **authorised scope**: an address an administrator added on the Targets page (your own VM, a 192.168.x.x machine), with a written record of who authorised it;
 - it must resolve to this machine or a private address. Cloud-metadata, multicast and reserved addresses are always refused. A public internet address is allowed only when the administrator ticked "public address, written permission" for that scope entry;
 - the address is pinned for the whole scan, so a DNS change mid-scan stops it (DNS rebinding);
-- an administrator must approve it on the Targets page.
+- an administrator must approve it on the Targets page. Lab addresses are approved at once, and so is an address an administrator adds to the scope.
 
 You can type `127.0.0.1:3000` with or without `http://`.
 
-> **Why so strict?** Scanning a system without its owner's permission is a crime in most countries (in the UK, the Computer Misuse Act 1990). TriageLens is built so that it cannot be misused that way.
+> **Why so strict?** Scanning a system without its owner's permission is a crime in most countries (in the UK, the Computer Misuse Act 1990). TriageLens refuses any address nobody has authorised, and records who authorised the rest.
 
 ## 5. Features
 
-**Scanning (lab only)**
-- Five scan types:
+**Scanning (the lab and authorised addresses)**
+- Six scan types:
   - **Quick:** crawl and look, no attacks;
   - **Full:** adds ZAP's active attack rules;
-  - **Specific:** one category, such as SQL injection;
-  - **Custom:** a few categories;
+  - **Choose checks:** one to eight categories, such as SQL injection;
   - **AI-Assisted:** a Quick scan, then the AI proposes follow-up scans, and an admin approves each one;
   - **Standard / compliance:** OWASP Top 10 (2025 and 2021), OWASP API Top 10 2023, CWE Top 25 2024, PCI DSS 4.0.1, NIST SP 800-53 Rev. 5, OWASP ASVS 4.0.3, ISO/IEC 27001:2022 Annex A, OWASP WSTG 4.2. Each runs the checks its items map to (`src/triage/standards.yaml`), and the scan gets a compliance view grouped by item. It is a **mapping, not a certification**: items are "issues found", "no issues found", "not tested" or "manual testing".
 - **Authenticated scans:** HTML login form (with anti-CSRF token and extra fields), JSON login API, HTTP Basic, or a session header or cookie copied from a browser. The password or token is encrypted (Fernet, key derived from the secrets file), used only while the scan runs, then deleted, and removed from all evidence and reports.
@@ -216,13 +215,15 @@ You can type `127.0.0.1:3000` with or without `http://`.
 - **Trend chart** of findings per severity across the scans of a target.
 - 23 vulnerability categories mapped to real ZAP 2.17 rule IDs, CWE and the OWASP testing guide.
 - Safety limits: one scan at a time, per-user hourly and daily quotas, a cool-down, time limits per phase, a request delay, and a **free-memory guard** that refuses heavy scans when the machine is low on RAM.
+- **Issues view:** repeated findings grouped into one issue, with a severity filter.
+- **Coverage warning** when the crawler found very few pages, so a short result is not mistaken for a safe site.
 - Scan history with search, filters, paging and "compare with the previous scan".
 
 **Triage**
 - AI analysis with the local model:
   - every answer is checked for real citations and exact quotes;
   - each finding shows three separate layers: scanner evidence, AI opinion (*AI, not verified*) and human verification.
-- An automatic verifier re-tests some findings, such as missing security headers, with one request to the lab.
+- An automatic verifier re-tests some findings, such as missing security headers, with one request to the target.
 - Manual verification records who decided, when, and the note they wrote.
 - **Prompt-injection warning:** if the target's response contains text aimed at an AI ("ignore your instructions…"), the finding is flagged so nobody trusts a class the page may have steered.
 - Reports to download: **executive summary PDF**, **technical report PDF**, **compliance report** per standard (PDF, CSV, JSON), **retest report** comparing two scans (new, fixed, still open; PDF or CSV), findings CSV, the technical report as HTML, Markdown or JSON, and **SARIF 2.1.0** for GitHub code scanning, DefectDojo or the VS Code SARIF viewer. PDFs are written by TriageLens's own small PDF writer (`pdfdoc.py`), with no extra dependency.
@@ -298,36 +299,44 @@ sudo usermod -aG docker $USER      # then log out and in again
 ./scripts/Start_TriageLens.sh       # or: make start
 ```
 
-This starts the Juice Shop lab and the ZAP daemon, checks the model (it only warns if the model is offline), then opens **http://127.0.0.1:8000**. `./scripts/Start_TriageLens.sh` does the same.
+This starts the Juice Shop lab and the ZAP daemon, checks the model (it only warns if the model is offline), then opens **http://127.0.0.1:8000**.
 
 Your first triage:
 
 1. **Sign in.** On the first sign-in you scan a QR code with an authenticator app (Google Authenticator, Microsoft Authenticator, Aegis, ...) and enter the 6-digit code.
-2. **Look at the status chips** at the top: ZAP must say *running*, and the model *local, reachable*.
-3. Go to **Targets**. Juice Shop (`127.0.0.1:3000`) needs to be approved once by an admin.
-4. Go to **Scans**, choose Juice Shop and **Quick**, tick the authorisation box and start. A Quick scan takes a few minutes and sends no attacks.
-5. Open the finished scan. Each finding shows its severity, category and evidence.
-6. Press **AI analysis**. The AI suggests a class and explains why, quoting the evidence. Its answer is marked *AI, not verified*.
-7. Open a finding and decide: **verify it** with a short note, or mark it a false positive.
-8. **Download the report** (HTML, CSV, Markdown or JSON).
+2. **Look at the top bar.** *Scanner: ready* means scans can start. *AI model: ready* is needed only for AI analysis.
+3. Go to **Targets** and add Juice Shop (`http://127.0.0.1:3000/`). Lab addresses are approved at once.
+4. Press **New scan**, keep **Quick scan**, tick the permission box and press **Start scan**. It takes a few minutes and sends no attacks.
+5. When it finishes, open the **Issues** tab. Each issue opens to show every place it was found.
+6. On the **AI analysis** tab, ask the AI for a second opinion. Its answer is marked *AI, not verified*.
+7. Open a finding and decide under **Is it real?**, with a short note on what you checked.
+8. Press **PDF report**, or pick another format on the **Reports** tab.
 
-The **Home** page shows these steps as a checklist until you have made your first decision. **How it works** in the sidebar explains everything in plain words.
+The **Dashboard** shows these steps as a checklist until you have made your first decision. **How it works** in the sidebar explains everything in plain words.
 
 ## 9. Using the dashboard
 
+![Dashboard: targets, severities and the findings waiting for a decision](docs/img/ui-dashboard.png)
+
+<details><summary>More screenshots</summary>
+
+![New scan: choose a target, a depth or a security standard](docs/img/ui-new-scan.png)
+
+![Issues of one scan, grouped and filtered by severity](docs/img/ui-issues.png)
+
+</details>
+
 | Page | What it is for |
 |---|---|
-| **Home** | Your scans and findings at a glance, by severity and class, plus the findings waiting for a human decision |
-| **Scans** | Start a scan, follow its progress, search and filter the history |
-| **Targets** | Request a lab target; admins approve or reject requests |
-| **Uploaded reports** | Upload a ZAP (JSON or XML) or Burp (XML) report; its findings join your workspace |
-| **Scanner comparison** | Compare two scans or reports: what each found, what both found, matched by weighted rules |
-| **Triage summary** | The five-level view and an executive summary |
-| **Detection accuracy** | How many real bugs the scanner and the AI found on the OWASP Benchmark, and how many false alarms they raised |
-| **Research · frozen** 🔒 | The original study: 50 labelled findings, conditions A/B/C/D, accuracy and the per-finding report. Read-only |
-| **Knowledge base** | Search the OWASP and CWE records the AI is given |
-| **Admin** (admins only) | Users and roles, audit log, scan limits (including the free-memory limit), **System health** |
-| **Account** | Password, MFA status, **theme** (system, light or dark) |
+| **Dashboard** | Your targets and findings at a glance, plus the findings waiting for a human decision |
+| **New scan** | Choose a target, then a depth (Quick, Full, chosen checks, AI-assisted) or a security standard. Login, repeat and skipped pages are optional |
+| **Scans** | Every scan with its status and severities; search and filter. A scan opens with tabs: Overview, Issues, AI analysis, Reports, Technologies, Details and log |
+| **Targets** | The sites you may scan, each with its last result. Admins add sites, pick a public practice site and approve requests |
+| **Imported reports** | Import a ZAP (JSON or XML) or Burp (XML) report |
+| **Compare scans** | Compare two scans or reports: what each found, what both found |
+| **Administration** (admins only) | Users and roles, audit log, scan limits (including the free-memory limit), **System health** |
+| **Research · frozen** | The study behind the tool, read-only: study overview and findings, **Detection accuracy** (how many real bugs were found on the OWASP Benchmark), Triage accuracy and summary, knowledge base |
+| **Your name** (top right) | Account, password, MFA status, **theme** (system, light or dark) |
 
 ## 10. Command-line reference
 
@@ -363,10 +372,10 @@ Run **`make doctor`** first. It names the problem and the fix.
 | Symptom | Cause and fix |
 |---|---|
 | The VM **freezes during a Full scan** | Not enough RAM. The AJAX spider is now limited to one browser (ZAP's default was one per CPU core). Close VS Code and Burp, stop lab apps you are not scanning, or give the VM 12 GB. Heavy scans are refused when free memory is below the limit on *Admin → Scan settings* (default 1024 MB). |
-| `not on the lab allowlist` | The target is not one of the lab apps. Internet addresses are always refused. For a lab app, add its `host:port` to `TRIAGE_LAB_ALLOWLIST` in `kali.env`. |
+| `not on the lab allowlist` | The target is neither a lab app nor in the authorised scope. If you have permission to test it, an admin adds it on the **Targets** page; a public address also needs the written-permission tick. |
 | `not enough free memory` | Close other programs, or run a Quick scan instead. |
-| Chip says **ZAP: stopped** | `make zap-up` (wait about 30 s). |
-| Chip says **Model: offline** | Start `llama-server` on Windows, then check `TRIAGE_LLM_URL` in `kali.env` and the Windows firewall. Everything except AI analysis still works. |
+| Top bar says **Scanner: offline** | `make zap-up` (wait about 30 s). |
+| Top bar says **AI model: offline** | Start `llama-server` on Windows, then check `TRIAGE_LLM_URL` in `kali.env` and the Windows firewall. Everything except AI analysis still works. |
 | `no admin yet` when starting | `python -m triage.web add-user admin --admin` |
 | Locked out after wrong codes | Wait 15 minutes, or `python -m triage.web unlock NAME` |
 | Lost the authenticator phone | An admin uses *Reset MFA* on the Users page, or `python -m triage.web reset-mfa NAME` |
@@ -394,7 +403,7 @@ What this means in short: the AI is useful for **explaining and sorting** findin
 
 ## 13. Security
 
-TriageLens was reviewed for security before release. The full report, [docs/SECURITY_REVIEW.md](docs/SECURITY_REVIEW.md), covers the threat model, 10 fixed findings, the static-analysis triage, the dependency audit and the remaining risks. In short:
+TriageLens was reviewed for security before release. The full report, [docs/SECURITY_REVIEW.md](docs/SECURITY_REVIEW.md), covers the threat model, 18 fixed findings, the static-analysis triage, the dependency audit and the remaining risks. In short:
 
 <details><summary>Show the security controls</summary>
 
@@ -402,7 +411,7 @@ TriageLens was reviewed for security before release. The full report, [docs/SECU
   - The dashboard listens on 127.0.0.1 and answers only to the host names `127.0.0.1` and `localhost`.
   - The model and the ZAP API must be local.
   - Lab containers bind to 127.0.0.1.
-- **Lab only:** allowlist, private addresses only, DNS pinned per scan, admin approval of targets.
+- **Scope:** only the lab and addresses an administrator authorised in writing; private addresses unless marked public; DNS pinned per scan.
 - **Accounts:**
   - scrypt passwords and mandatory TOTP MFA, with MFA secrets encrypted at rest;
   - lockout after 5 failures;
@@ -438,7 +447,7 @@ Found a problem? See [SECURITY.md](SECURITY.md).
 | `src/triage/engines/` | ZAP engine and built-in checks |
 | `src/triage/evalv2/` | Detection accuracy: frozen ground truth, pre-registered rules, metrics |
 | `src/triage/migrations/` | Numbered SQL migrations for each database |
-| `tests/` | 383 automated tests |
+| `tests/` | 424 automated tests |
 | `data/` | Frozen study data, knowledge base, Benchmark ground truth, evaluation database |
 | `results/`, `scoring/` | Frozen v1 results and blind-scoring material |
 | `lab/` | Docker lab (Juice Shop, DVWA, OWASP Benchmark, ZAP) and scan plans |
@@ -455,6 +464,8 @@ Key modules:
 | `kb.py`, `rag.py`, `analysis.py`, `checker.py` | Knowledge base, retrieval, AI analysis, evidence checker |
 | `levels.py`, `verify.py`, `findingtriage.py` | Five classes, deterministic verifier, analysis of scan findings |
 | `compare.py`, `normalise.py`, `accuracy.py` | Scanner comparison and triage accuracy |
+| `scanauth.py`, `standards.py`, `reportpdf.py` | Scan logins, security-standard mapping, PDF reports |
+| `issues.py`, `practice.py` | Findings grouped into issues; the list of public practice sites |
 | `doctor.py`, `sysinfo.py` | Health check and machine resources |
 | `secretstore.py`, `logs.py`, `migrate.py` | Secrets, structured log, migrations |
 
@@ -466,7 +477,7 @@ The full code map and every route are in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ```bash
 . .venv/bin/activate
-python -m pytest -q                   # 383 passed (2026-12-09)
+python -m pytest -q                   # 424 passed (2026-12-14)
 python -m pytest -q --cov=triage      # line coverage
 ./scripts/check_before_push.sh        # before publishing
 ```
@@ -487,7 +498,7 @@ The tests use fake ZAP and fake model servers and temporary databases, so they n
 
 ## 17. Legal and ethical use
 
-TriageLens is for **education and authorised security testing** of systems you own or have written permission to test. The code refuses non-lab targets, but you remain responsible for how you use it. Do not reuse the lab's throwaway passwords or tokens anywhere else.
+TriageLens is for **education and authorised security testing** of systems you own or have written permission to test. The code refuses targets that are neither in the lab nor authorised by an administrator, but you remain responsible for how you use it. Do not reuse the lab's throwaway passwords or tokens anywhere else.
 
 ## 18. Licence
 
@@ -497,6 +508,7 @@ Third-party material keeps its own licence (details in [LICENSE](LICENSE) and [d
 - OWASP Benchmark files: GPL-2.0;
 - OWASP Cheat Sheets, WSTG and Top 10 text: CC BY-SA 4.0;
 - MITRE CWE and CAPEC: MITRE terms of use;
-- NVD data: public domain.
+- NVD data: public domain;
+- the Inter typeface: SIL Open Font License 1.1 (`src/triage/web/static/fonts/OFL.txt`).
 
 The lab applications are pulled as Docker images under their own projects' licences.

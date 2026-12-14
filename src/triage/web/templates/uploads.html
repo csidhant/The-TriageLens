@@ -1,19 +1,18 @@
 {% extends "base.html" %}
-{% block title %}Uploaded reports{% endblock %}
+{% block title %}Imported reports{% endblock %}
 {% block main %}
-<div class="pagehead"><div><h1>Uploaded reports</h1>
-  <p>Upload a scanner report to read and compare it. Uploads are kept apart from the study register and its frozen labels.</p></div></div>
-{% if true %}
+<div class="pagehead"><div><h1>Imported reports</h1>
+  <p>Bring in a ZAP or Burp report to read it here and compare it with your scans.</p></div></div>
 <div class="panel">
   <h3>Upload a report</h3>
   <form method="post" action="{{ url_for('uploads_new') }}" enctype="multipart/form-data" class="row">
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-    <div><label for="f">Report file (up to {{ max_mb }} MB)</label><input id="f" type="file" name="report" required></div>
+    <div><label for="f">Report file (up to {{ max_mb }} MB)</label><input id="f" type="file" name="report" accept=".xml,.json,application/json,text/xml" required></div>
     <div><button type="submit">Upload</button></div>
   </form>
-  <p class="small muted">Accepted: {% for k, v in kinds.items() %}{{ v }}{% if not loop.last %}, {% endif %}{% endfor %}. The format is detected from the content; ZAP's traditional-json-plus and traditional-xml reports carry the HTTP messages. Each import is recorded as its own scan (engine <code>zap-import</code> or <code>burp-import</code>) and compares like a live scan. XML with entity declarations or an external DTD is refused.</p>
+  <p class="small gap"><b>Use an XML or JSON export</b>, not a PDF or Word report: those have no structure to read.</p>
+  <details class="more small"><summary>Accepted formats</summary><p> {% for k, v in kinds.items() %}{{ v }}{% if not loop.last %}, {% endif %}{% endfor %}. The format is detected from the content; ZAP's traditional-json-plus and traditional-xml reports carry the HTTP messages. Each import is recorded as its own scan (engine <code>zap-import</code> or <code>burp-import</code>) and compares like a live scan. XML with entity declarations or an external DTD is refused. Imports are kept apart from the study register and its frozen labels.</p></details>
 </div>
-{% endif %}
 {% if g.user['role'] != 'admin' %}<p class="small muted">You see only your own uploads. Administrators see all of them.</p>{% endif %}
 <div class="tablewrap"><table>
   <tr><th>#</th><th>File</th><th>Format</th><th class="num">Findings</th><th>Uploaded by</th><th>When</th><th>SHA-256</th></tr>

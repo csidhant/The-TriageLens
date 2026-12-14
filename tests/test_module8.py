@@ -105,12 +105,12 @@ def test_status_chips_render_without_probing_in_tests_and_use_a_probe_when_given
     c = app.test_client()
     sign_in(c, users, "alice")
     page = c.get("/home").get_data(as_text=True)
-    assert "Model: not checked" in page and "ZAP: not checked" in page and "Study: v1 frozen" in page
+    assert "AI model: not checked" in page and "Scanner: not checked" in page and "Study: v1 frozen" in page
     assert "alice · user · MFA on" in page
     status.clear()
     app.config["STATUS_PROBE"] = lambda: {"model": "up", "zap": "down"}
     page = c.get("/scans").get_data(as_text=True)                                       # every page, not only Home
-    assert "Model: local, reachable" in page and "ZAP: stopped" in page and "chip-down" in page
+    assert "AI model: ready" in page and "Scanner: offline" in page and "make zap-up" in page and "chip-down" in page
     status.clear()
 
 

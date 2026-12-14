@@ -31,6 +31,8 @@ It keeps its own licence:
   data/kb/): CC BY-SA 4.0, by the OWASP Foundation and its contributors.
 - Knowledge-base text taken from MITRE CWE and CAPEC: MITRE's terms of use.
 - NVD data: public domain (U.S. government work).
+- src/triage/web/static/fonts/inter.woff2: the Inter typeface, Copyright (c) 2016
+  The Inter Project Authors, SIL Open Font License 1.1 (see OFL.txt beside it).
 
 Sources, commits and licences of each record are listed in docs/KB_SOURCES.md.
 Lab software (OWASP Juice Shop, DVWA, OWASP ZAP, OWASP Benchmark) is not

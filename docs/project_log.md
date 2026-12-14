@@ -140,3 +140,10 @@ One line per working day: what you did, what you decided and why, what slipped.
   - Deleted only regenerable files (.pytest_cache, .coverage, __pycache__). Every tracked file is study evidence, code or documentation and was kept; the .docx/.pdf reports, kali.env and the databases are not in Git and were not touched.
   - data/knowledge.db had been rewritten at 09:21 by a process outside this work (schema bookkeeping only, records identical); it was restored from Git.
   - Tests: 410 passed.
+- 2026-12-14 (entry written by Claude Code, AI assistant): Interface redesign, at the user's request ("make it look like other websites of this kind, easy to use").
+  - Problems seen in screenshots of the old pages: 20 menu items of equal weight, a cramped scan form, long notices before any content, internal names such as `specific:error_handling`, and a scan page that listed every finding in one table (342 rows for scan 8).
+  - New: short sidebar with a New scan button; three-step scan form; scan page with tabs and findings grouped into issues (scan 8: 48 issues); finding page with the fix first and the decision beside it; target cards; redrawn dashboard; self-hosted Inter font. Still no JavaScript and no inline styles. The study pages keep their content and only take the new style; frozen data untouched.
+  - Adding an address to the authorised scope now also creates the administrator's approved target. Invicti's public test sites can be picked from a list on the Targets page (admin, with confirmation).
+  - Found by a live scan of php.testinvicti.com: sites on port 80 or 443 were barely crawled because the scope rule knew only the spelling with the port (SR-18), and a first page that redirects by JavaScript was a dead end. Both fixed: 1 page and 9 findings before, 23 pages and 62 findings after. Scans now say when they covered very little. Earlier lab scans and the Benchmark run use other ports and are not affected.
+  - Only Quick scans (no attack requests) were run against the public site, on scratch databases.
+  - Bandit: 45 flags, none high. pip-audit: no known vulnerabilities. Tests: tests/test_ui.py added; full suite 424 passed.

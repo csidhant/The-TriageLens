@@ -161,20 +161,20 @@ only to administrators. All signed-in users can read the shared frozen study;
 per-user ownership applies to uploaded reports and scan history, not to the
 study findings.
 
-### 4.0 Home
+### 4.0 Dashboard
 
-After sign-in you land on **Home** (`/home`). It shows how many scans ran, how
-many scan findings are still open, how many need a person to decide (classed
-by the AI or a category rule but not yet verified) and how many you verified
-yourself. Below are open findings by severity and by category, the class of
-every scan finding, and a queue of the findings that need a decision, highest
-severity first, each with a Verify link. A user sees only their own scans and
-uploads; an administrator sees all. Home reads stored data only.
+After sign-in you land on the **Dashboard** (`/home`). It shows how many scans
+ran, how many targets were scanned, how many findings wait for your decision and
+how many you confirmed yourself. Below are each target's latest result, the open
+findings by severity, the findings that need a decision (worst first), the recent
+scans and the most common problem types. A user sees only their own scans and
+uploads; an administrator sees all. The page reads stored data only.
 
-The sidebar groups the pages: Workspace for your own work, Research · frozen
-(lock icon) for the frozen study, then Knowledge, Admin and Help. The chips at
-the top show whether the model server and ZAP answer, the frozen study
-version, and who you are signed in as.
+The sidebar starts with **New scan**, then the everyday pages. **Administration**
+(admins) and **Research · frozen** (the study, read-only) open when you click them.
+The top bar says whether the scanner (ZAP) and the AI model are ready; hover for
+what to do if one is offline. Your name on the right opens the account menu:
+password, theme and sign out.
 
 ### 4.1 Overview
 
@@ -258,7 +258,7 @@ header findings, or record their own verification. Each finding page shows the
 three layers in grey (scanner), blue ("AI, not verified") and green (who
 verified it and when). See `docs/web_dashboard.md`.
 
-### 4.5 Scanner comparison
+### 4.5 Compare scans
 
 The comparison page supports:
 
@@ -345,7 +345,7 @@ vulnerabilities and left the known-safe locations alone.
   viewer. It carries CWE tags, the final class and the AI class (advisory);
   findings whose final class is False Positive are marked suppressed.
 
-### 4.7 Uploaded reports
+### 4.7 Imported reports
 
 Signed-in users can upload a report for parsing and review. Supported formats:
 
@@ -355,7 +355,8 @@ Signed-in users can upload a report for parsing and review. Supported formats:
 
 The parser detects the format from file content, not the filename. Limits are
 20 MB and 5,000 findings. XML entity declarations and external DTDs are
-refused. Uploads are stored separately from the study register, with a SHA-256
+refused. A PDF or Word report cannot be imported, because it has no structure
+to read: export XML or JSON from ZAP or Burp instead. Uploads are stored separately from the study register, with a SHA-256
 identifier and ownership information. Users see their own uploads; admins can
 see all. User accounts are limited to 50 uploads each; administrators do not
 have that per-user quota. Users can inspect findings, view risk/category
@@ -371,12 +372,13 @@ use that path for the frozen dataset.
 Users can start passive scans of their own approved targets (request one on
 the Targets page; lab addresses are approved at once) and review only their own
 scan history. Users may run Quick scans only; the other profiles are
-admin-only. The Scans page offers six kinds of profile:
+admin-only. Press **New scan** and follow three steps: what to scan, how deep to
+look, and options. If a scan is refused, the form comes back with the same target
+and scan type (never the login). The kinds of scan are:
 
 - Quick: spider, passive rules and the built-in GET checks (no attack requests);
 - Full: adds the AJAX spider and ZAP's active scan;
-- Specific: one category from categories.yaml (for example SQL injection);
-- Custom: 2 to 8 ticked categories;
+- Choose checks: 1 to 8 vulnerability types (for example SQL injection);
 - AI-Assisted: Quick, then the local model proposes categories, and each runs
   only after an administrator approves it;
 - Standard / compliance: OWASP Top 10 2025 and 2021, OWASP API Top 10 2023,
@@ -384,7 +386,7 @@ admin-only. The Scans page offers six kinds of profile:
   ISO/IEC 27001:2022 Annex A or OWASP WSTG 4.2. It runs every automated check
   the standard's items map to (`src/triage/standards.yaml`).
 
-Options on the same form (2026-12-13):
+Options (step 3, all optional):
 
 - **Login** (if the site needs one): HTML login form (with the anti-CSRF field
   name and extra fields such as `Login=Login`), JSON login API, HTTP Basic, or a
@@ -395,6 +397,15 @@ Options on the same form (2026-12-13):
 - **Repeat**: daily, weekly or every 30 days, on an approved target. Each run
   passes the same checks as a manual scan; a run that cannot start waits, and a
   schedule pauses itself if its target or owner may no longer be scanned.
+
+A finished scan opens with tabs. **Overview** has the severities, what to fix first
+and the next steps. **Issues** groups the findings: one issue, such as a missing
+header, opens to show every place it was found, and can be filtered by severity.
+**AI analysis**, **Reports**, **Technologies** and **Details and log** hold the rest.
+The heading says how many addresses the crawler found; if it found very few, a
+notice says so, because few issues on a barely scanned site does not mean it is
+safe. When the first page only redirects by JavaScript, the crawler follows it
+within the same site.
 
 Each finished scan shows the technologies detected (server, language,
 framework, CMS, JavaScript libraries, read from responses the scan already
@@ -409,10 +420,13 @@ still-open findings.
 **Custom IP or URL (authorised scope).** An administrator can add an address
 beyond the lab, such as a VM on 192.168.x.x, on the Targets page. They must write
 who authorised it and tick a confirmation; a public internet address needs an
-extra tick for written permission. Removing an entry stops new scans of it at
+extra tick for written permission. The address is then one of their targets and
+ready to scan. **A public practice site** on the same page lists the vulnerable
+demo sites Invicti publishes at http://testinvicti.com/; other people use them
+too, so start with a Quick scan. Removing an entry stops new scans of it at
 once and pauses its schedules.
 
-The History table below the start form can be searched (scan number, target,
+The Scans page can be searched (scan number, target,
 type, user or error text) and filtered by date range, state, severity, engine
 and target (admins also by user), 25 scans to a page. Filters run on the server
 and never show another user's scans. Each scan page shows its configuration and
@@ -478,9 +492,9 @@ study protocol.
 
 ### 4.12 Appearance, getting started and system health (release, 2026-12-09)
 
-- **Theme:** the ☀ Light / ☾ Dark / Auto buttons at the bottom of the sidebar on every page, or Account → Appearance: System (follows the computer), Light or Dark. Saved in a cookie in this
+- **Theme:** the Light / Dark / Auto buttons in the account menu (your name, top right) on every page, or Account → Appearance: System (follows the computer), Light or Dark. Saved in a cookie in this
   browser only.
-- **Getting started:** until you make your first decision, Home shows five steps (status chips, a Quick scan,
+- **Getting started:** until you make your first decision, the Dashboard shows five steps (scanner ready, a Quick scan,
   the findings, AI analysis, decide and export), each ticked when done. **How it works** explains the tool in
   plain words: what can be scanned, the scan types, the five classes.
 - **System health** (admins): the `triage doctor` checks in a table, with fixes.
@@ -658,7 +672,7 @@ authorization, human verification, or source-code review.
 
 Verified in the current workspace (2026-12-13):
 
-- the test suite passed **410 tests**;
+- the test suite passed **424 tests**;
 - live: a Quick scan of DVWA through its login form, and a CWE Top 25 standard
   scan of Juice Shop with a bearer-token session header (every ZAP request
   carried it; the token is in no saved file); security review round 3

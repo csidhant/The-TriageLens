@@ -27,6 +27,7 @@ vulnerable), the Windows model server host, and the Kali operating system.
 | Live checks | Real ZAP 2.17.0 daemon; dashboard built from the real secrets file on copies of the databases | Header key accepted, wrong key refused; sign-in, pages and audit log work |
 | Regression tests | `pytest` (383 tests); mutation checks on security fixes | All pass; removing a fix makes its test fail |
 | Third round (2026-12-13) | Manual review of the VAPT additions (authorised scope, scan logins, schedules, standards, PDF/CSV reports, technology detection) and of the new routes' guards; live scans on DVWA and Juice Shop; Bandit and pip-audit again over all of `src/` | Findings SR-13 to SR-17 (section 3b); Bandit 44 flags, 0 high, 0 exploitable; pip-audit: no known vulnerabilities; 410 tests pass |
+| Fourth round (2026-12-14) | Review of the interface redesign (new routes, forms, caching, CSP) and of the crawler changes; live Quick scans of `php.testinvicti.com`, a public test site; Bandit and pip-audit over all of `src/` | Finding SR-18 (section 3c); Bandit 45 flags, 0 high, 0 exploitable; pip-audit: no known vulnerabilities; 424 tests pass |
 
 ## 2. Threat model
 
@@ -102,6 +103,25 @@ Fernet-encrypted (HKDF from `TRIAGE_TOTP_KEY`), deleted when the job ends and at
 logged or audited. PDFs escape `( ) \` in every string; CSV downloads use the formula guard; filenames in
 downloads are built from numbers and checked standard keys only.
 
+## 3c. Fourth round: interface redesign and public sites (2026-12-14)
+
+| ID | Severity | Finding | Fix | Test |
+|---|---|---|---|---|
+| SR-18 | Medium (correctness of scope rules) | **Scan rules did not recognise a site on its default port.** Origins are stored as `http://host:80/`, but ZAP and pages write `http://host/`. The context regex therefore put every link of a site on port 80 or 443 out of scope (a scan of 1 page that looked clean), and the login-header rule and the excluded-path rules used the same one spelling, so they would not have matched either. Found by a live scan; the lab uses other ports, so it never showed there. | One function, `scanguard.origin_regex`, builds every such rule and accepts both spellings and nothing else (not another port, scheme or host). Same site afterwards: 23 pages instead of 1. | `test_default_port_is_the_same_site_in_every_scan_rule` |
+
+Also checked in this round:
+
+- **Thin coverage is now visible.** A scan records how many addresses it found and warns when there were 3 or fewer.
+- **Script redirects.** The crawler follows a first page that only redirects, at most 3 times, only inside the target,
+  never to an excluded path, after a new DNS check. The patterns are bounded (no slow regex on hostile pages).
+- **Refused scans** return to the form with the target and scan type in the address. The login never is, and a target
+  that contains `@` (it may hold a password) is dropped.
+- **CSP** gained only `font-src 'self'`. There is still no script and no inline style; a test checks nine pages.
+- **Caching:** only `/static` files requested with a content hash may be cached; every page stays `no-store`.
+- **SR-17 extended:** the New scan and Targets pages show the authorised scope to administrators only. The Targets page
+  had still listed those addresses to every user until this round.
+- **Practice sites** are a list, not a permission: adding one is admin-only, needs the confirmation tick and is audited.
+
 ## 4. Controls confirmed in place
 
 | Area | Control | Where | Evidence |
@@ -171,7 +191,7 @@ downloads are built from numbers and checked standard keys only.
 
 ```bash
 . .venv/bin/activate
-python -m pytest -q                       # 410 tests
+python -m pytest -q                       # 424 tests
 triage doctor                             # configuration, secrets file mode, frozen hashes, services
 python -m pip install bandit pip-audit    # once
 python -m bandit -q -r src                # triage the flags against section 5

@@ -5,12 +5,12 @@
 
 <div class="panel welcome">
   <h3>In one sentence</h3>
-  <p>Security scanners such as OWASP ZAP report many possible problems, and many of them are false alarms. TriageLens helps a tester sort them: it scans practice apps in your own lab, gives every finding to a <b>local AI</b> together with the evidence and trusted OWASP and CWE references, and shows the AI's opinion next to the evidence. <b>The AI advises; a person decides.</b> Nothing is sent to the internet.</p>
+  <p>Security scanners such as OWASP ZAP report many possible problems, and many of them are false alarms. TriageLens helps a tester sort them: it scans sites you are allowed to test, gives every finding to a <b>local AI</b> together with the evidence and trusted OWASP and CWE references, and shows the AI's opinion next to the evidence. <b>The AI advises; a person decides.</b> Findings are never sent to an outside AI service.</p>
 </div>
 
 <h2>The flow of one finding</h2>
 <ol class="pipe">
-  <li><b>Scan</b><span>ZAP and built-in checks test an approved lab app</span></li>
+  <li><b>Scan</b><span>ZAP and built-in checks test an approved target</span></li>
   <li><b>Collect</b><span>Findings are cleaned, de-duplicated and given a category</span></li>
   <li><b>Look up</b><span>Matching OWASP and CWE guidance is found in the knowledge base</span></li>
   <li><b>AI opinion</b><span>The local model explains the finding and must quote the evidence</span></li>
@@ -20,18 +20,19 @@
 <div class="grid g2">
   <div class="panel">
     <h3>What can be scanned</h3>
-    <p class="small">Only the practice apps of your own lab, on this machine:</p>
+    <p class="small">The practice apps of your own lab are ready to use:</p>
     <ul class="small">
       <li><b>OWASP Juice Shop</b> on <code>127.0.0.1:3000</code></li>
       <li><b>DVWA</b> on <code>127.0.0.1:4280</code></li>
       <li><b>OWASP Benchmark</b> on <code>127.0.0.1:8443</code> (used to measure accuracy)</li>
     </ul>
-    <p class="small muted">Any internet address is refused, even if someone adds it to the list: scanning a site without its owner's permission is illegal (UK Computer Misuse Act 1990). Users request a target on the Targets page; an administrator approves it.</p>
+    <p class="small muted">Any other address is refused until an administrator adds it on the <a href="{{ url_for('targets_page') }}">Targets</a> page and records who authorised it. A public internet address needs an extra confirmation. Scanning a site without its owner's permission is illegal (UK Computer Misuse Act 1990).</p>
     <h3>Scan types</h3>
     <ul class="small">
       <li><b>Quick</b>: crawls the app and looks only; sends no attacks. Start here.</li>
       <li><b>Full</b>: Quick plus ZAP's active attack rules. Slow and heavy (needs free memory).</li>
-      <li><b>Specific / Custom</b>: only the rules of one or a few categories (for example SQL injection).</li>
+      <li><b>Choose checks</b>: only the vulnerability types you pick (for example SQL injection).</li>
+      <li><b>Security standard</b>: every automated check for OWASP Top 10, PCI DSS, NIST and others, with a compliance report.</li>
       <li><b>AI-Assisted</b>: a Quick scan, then the AI proposes follow-up categories; each runs only after an administrator approves it.</li>
     </ul>
   </div>
