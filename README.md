@@ -67,107 +67,11 @@ It is tempting to paste findings into an AI chatbot. That causes three problems:
 
 ## 3. How it works
 
-```mermaid
-flowchart TD
-    SRC["Inputs:<br>Lab apps, authorised sites,<br>ZAP / Burp reports,<br>OWASP / CWE sources"]
-
-    subgraph ING["Ingestion & Guards"]
-        GATE{"Scan guard<br>+ input layer"}
-        RUN["Scan Runner<br>(scans.py)"]
-        UPL["Upload Parser<br>(parsers/upload.py)"]
-        KBI["Pinned Importers<br>(kbsources/)"]
-        GATE -->|"Dashboard scan"| RUN
-        GATE -->|"Report upload"| UPL
-        GATE -->|"Knowledge import"| KBI
-    end
-    SRC --> GATE
-
-    subgraph ENG["Scan Engines (lab + authorised scope)"]
-        ZAP["OWASP ZAP 2.17<br>spider, AJAX spider,<br>passive + active rules"]
-        BIN["Built-in Checks<br>headers, cookies, TLS"]
-        ADV["AI Advisor<br>proposes follow-up scans"]
-    end
-    RUN -->|"Quick / Full / Specific"| ZAP
-    RUN -->|"GET only"| BIN
-    RUN -->|"AI-Assisted"| ADV
-    ADV -.->|"admin approval"| RUN
-
-    subgraph PROC["Processing"]
-        UNI["Unified Findings<br>normalise, dedup,<br>23 categories"]
-        KB[("Knowledge Base<br>876 records, frozen")]
-    end
-    ZAP -->|"alerts + evidence"| UNI
-    BIN -->|"findings"| UNI
-    UPL -->|"imported findings"| UNI
-    KBI -->|"chunk, screen, hash"| KB
-
-    subgraph AI["AI Analysis (local model only)"]
-        RET["Retrieval<br>K1..Kn"]
-        LLM["Local LLM<br>qwen3.5-9b, prompt rag-2.0"]
-        CHK["Evidence Checker<br>cited IDs + exact quotes"]
-        CLS{"Class Rules<br>(code, not wording)"}
-        RET --> LLM --> CHK --> CLS
-    end
-    UNI -->|"evidence E1..En"| RET
-    KB -->|"references"| RET
-
-    subgraph HUM["Human Decision"]
-        VER["Deterministic Verifier<br>(verify.py)"]
-        MAN["Manual Verification<br>who, when, note"]
-        LVL{"Final Level"}
-        VER --> LVL
-        MAN --> LVL
-    end
-    CLS -->|"Likely / Potential /<br>Needs Manual / FP"| LVL
-    UNI --> VER
-
-    subgraph OUT["Outputs"]
-        DASH["Dashboard<br>Scans, Issues, Findings"]
-        REP["Reports<br>PDF, HTML, CSV, MD,<br>JSON, SARIF"]
-        CMP["Scanner Comparison"]
-        EVA["Detection Accuracy<br>OWASP Benchmark"]
-    end
-    LVL -->|"Confirmed only from<br>verifier or person"| DASH
-    DASH --> REP
-    UNI --> CMP
-    UNI --> EVA
-
-    STUDY[("Frozen v1 Study<br>50 labels, prompt v1.0,<br>results A/B/C")]
-    STUDY -.->|"read-only"| DASH
-```
+![How TriageLens works: inputs pass guards and scan engines, become unified findings, are analysed by a local AI whose quotes are checked, and a person or the automatic verifier decides](docs/img/architecture-flow.svg)
 
 **Where everything runs.** The AI model runs on your Windows PC (with its GPU). Everything else runs inside a Kali Linux virtual machine. The two talk only over a private host-only network.
 
-```mermaid
-flowchart LR
-    subgraph WIN["Windows host"]
-        LS["llama-server (CUDA)<br>qwen3.5-9b on :8080"]
-    end
-
-    subgraph KALI["Kali Linux VM"]
-        BR["Browser<br>http://127.0.0.1:8000"]
-        DASH["TriageLens Dashboard<br>Flask, 127.0.0.1:8000"]
-        CLI["triage CLI<br>doctor, secrets-init, ..."]
-        DB[("SQLite files<br>data/*.db")]
-        SEC[("Secrets file<br>~/.config/triagelens, 0600")]
-        subgraph LAB["Docker lab (127.0.0.1 only)"]
-            JS["Juice Shop :3000"]
-            DV["DVWA :4280"]
-            BM["OWASP Benchmark :8443"]
-            ZP["ZAP daemon API :8090"]
-        end
-        BR --> DASH
-        DASH --> DB
-        CLI --> DB
-        DASH -.->|"reads"| SEC
-        DASH -->|"API key in header"| ZP
-        ZP -->|"scans"| JS
-        ZP -->|"scans"| DV
-        ZP -->|"scans"| BM
-    end
-
-    DASH -->|"host-only network<br>192.168.227.1 only"| LS
-```
+![Where it runs: the AI model server on the Windows PC; the dashboard, files and Docker lab with ZAP inside the Kali virtual machine; authorised outside sites only if in scope](docs/img/architecture-deployment.svg)
 
 ### The five classes
 

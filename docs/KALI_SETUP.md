@@ -25,36 +25,7 @@ address configured in `kali.env`; Open WebUI and Ollama are alternatives, not
 required parts of this setup. On Kali you run the dashboard, optional Juice
 Shop lab, ZAP, Burp and the `triage` tool. On Windows you run the model server.
 
-```mermaid
-flowchart LR
-    subgraph WIN["Windows host"]
-        LS["llama-server (CUDA)<br>qwen3.5-9b on :8080"]
-    end
-
-    subgraph KALI["Kali Linux VM"]
-        BR["Browser<br>http://127.0.0.1:8000"]
-        DASH["TriageLens Dashboard<br>Flask, 127.0.0.1:8000"]
-        CLI["triage CLI<br>doctor, secrets-init, ..."]
-        DB[("SQLite files<br>data/*.db")]
-        SEC[("Secrets file<br>~/.config/triagelens, 0600")]
-        subgraph LAB["Docker lab (127.0.0.1 only)"]
-            JS["Juice Shop :3000"]
-            DV["DVWA :4280"]
-            BM["OWASP Benchmark :8443"]
-            ZP["ZAP daemon API :8090"]
-        end
-        BR --> DASH
-        DASH --> DB
-        CLI --> DB
-        DASH -.->|"reads"| SEC
-        DASH -->|"API key in header"| ZP
-        ZP -->|"scans"| JS
-        ZP -->|"scans"| DV
-        ZP -->|"scans"| BM
-    end
-
-    DASH -->|"host-only network<br>192.168.227.1 only"| LS
-```
+![Where it runs: the AI model server on the Windows PC; the dashboard, files and Docker lab with ZAP inside the Kali virtual machine; authorised outside sites only if in scope](img/architecture-deployment.svg)
 
 Ollama and LM Studio also work as the model server; the current workflow uses the Windows llama.cpp server directly.
 
